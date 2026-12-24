@@ -1,0 +1,2 @@
+# Sample mails keep the line ends of real mails (CRLF).
+*.eml -text

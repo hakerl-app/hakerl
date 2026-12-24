@@ -1,0 +1,44 @@
+{
+  "name": "hakerl",
+  "version": "1.20.0",
+  "license": "AGPL-3.0-only",
+  "private": true,
+  "description": "Self-hosted tasks, lists and kanban boards with AI support",
+  "type": "module",
+  "packageManager": "pnpm@10.28.0",
+  "engines": {
+    "node": ">=22.12.0",
+    "pnpm": ">=10.28.0"
+  },
+  "scripts": {
+    "dev": "pnpm generate && pnpm --filter @hakerl/shared build && pnpm -r --parallel dev",
+    "build": "pnpm -r build",
+    "lint": "pnpm generate && pnpm tokens:check && pnpm lint:eslint && pnpm typecheck && pnpm format:check",
+    "lint:eslint": "node --max-old-space-size=4096 node_modules/eslint/bin/eslint.js . --max-warnings 0",
+    "typecheck": "tsc -p tsconfig.json && pnpm -r typecheck",
+    "test": "pnpm generate && vitest run",
+    "test:watch": "vitest",
+    "test:e2e": "pnpm build && pnpm --filter @hakerl/e2e test",
+    "seed": "pnpm --filter @hakerl/api seed",
+    "generate": "pnpm --filter @hakerl/api db:generate",
+    "tokens": "node scripts/generate-tokens.mjs",
+    "tokens:check": "node scripts/generate-tokens.mjs --check",
+    "format": "prettier --write .",
+    "format:check": "prettier --check ."
+  },
+  "devDependencies": {
+    "@eslint/js": "catalog:",
+    "@types/node": "catalog:",
+    "@typescript/native": "catalog:",
+    "eslint": "catalog:",
+    "eslint-config-prettier": "catalog:",
+    "eslint-plugin-jsx-a11y": "catalog:",
+    "eslint-plugin-react-hooks": "catalog:",
+    "eslint-plugin-react-refresh": "catalog:",
+    "globals": "catalog:",
+    "prettier": "catalog:",
+    "typescript": "catalog:",
+    "typescript-eslint": "catalog:",
+    "vitest": "catalog:"
+  }
+}

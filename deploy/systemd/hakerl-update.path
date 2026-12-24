@@ -1,0 +1,9 @@
+# Hakerl: starts the update service when the app has left a request (I10, docs/UPDATE.md).
+[Unit]
+Description=Hakerl Update auf Wunsch der App
+
+[Path]
+DirectoryNotEmpty=/opt/hakerl/update/requests
+
+[Install]
+WantedBy=multi-user.target

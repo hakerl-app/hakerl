@@ -1,0 +1,455 @@
+@import "tailwindcss";
+@import "tw-animate-css";
+@import "shadcn/tailwind.css";
+@import "./fonts.css";
+/* Order matters: theme.css resets the --color-* namespace, tokens.css then adds the label colours. */
+@import "./theme.css";
+@import "./tokens.css";
+
+@layer base {
+  * {
+    @apply border-border;
+  }
+  /* One visible focus style for every focusable element (design guide: keyboard operation). */
+  :focus-visible {
+    outline: 2px solid var(--accent);
+    outline-offset: 2px;
+  }
+  html {
+    @apply font-sans;
+  }
+  body {
+    @apply bg-background text-foreground;
+    /* 15px on phones, 14px on desktop, line height 1.45 (design guide, "Gestaltung 2"). */
+    font-size: 0.9375rem;
+    line-height: 1.45;
+    -webkit-font-smoothing: antialiased;
+    -webkit-tap-highlight-color: transparent;
+  }
+  @media (width >= 48rem) {
+    body {
+      font-size: 0.875rem;
+    }
+  }
+  /*
+   * Space Grotesk only for the product name, page titles and the titles of dialog and task
+   * (class font-heading). Every other heading is Inter, like the text around it.
+   */
+  h1,
+  h2,
+  h3 {
+    @apply font-semibold;
+  }
+  /* The device asks for less motion: states still change, nothing moves. */
+  @media (prefers-reduced-motion: reduce) {
+    *,
+    *::before,
+    *::after {
+      animation-duration: 0.01ms !important;
+      animation-iteration-count: 1 !important;
+      transition-duration: 0.01ms !important;
+    }
+  }
+}
+
+/*
+ * The field (design guide, "Gestaltung 2"): text field, textarea and the button of a select
+ * share one look. Surface with a line around it, the line darker under the pointer, 2px of the
+ * accent colour with the focus, red with an error. Switched off: the well, without a line.
+ * The line has the colour of the track: it alone shows where the field is, so it needs a
+ * contrast of 3:1 (W6, WCAG 1.4.11); the colour of lines between areas has 1.3:1.
+ */
+@utility field {
+  /*
+   * The form is as high as every control (36px with a fine pointer), the touch area always
+   * 44px: what is missing lies above and below as a transparent border, which belongs to the
+   * element and takes the click. A text field cannot carry a ::before like a button does.
+   * The negative margin keeps the place in the layout at the height of the form, and the
+   * vertical radius grows by the border, so that the visible corner stays round.
+   */
+  --hit: calc((44px - var(--h)) / 2);
+  height: 44px;
+  margin-block: calc(-1 * var(--hit));
+  border-block: var(--hit) solid transparent;
+  border-radius: var(--radius-md) / calc(var(--radius-md) + var(--hit));
+  background-clip: padding-box;
+  background-color: var(--surface);
+  padding-inline: 0.75rem;
+  color: var(--text);
+  box-shadow: inset 0 0 0 1px var(--track);
+  transition: box-shadow var(--dur-state);
+  &::placeholder {
+    color: var(--muted);
+  }
+  &:hover {
+    box-shadow: inset 0 0 0 1px var(--muted);
+  }
+  &[aria-invalid="true"] {
+    box-shadow: inset 0 0 0 1.5px var(--danger);
+  }
+  &:focus,
+  &:focus-visible,
+  &[aria-expanded="true"] {
+    outline: none;
+    box-shadow: inset 0 0 0 2px var(--accent);
+  }
+  &:disabled {
+    cursor: not-allowed;
+    background-color: var(--well);
+    color: var(--muted);
+    box-shadow: none;
+  }
+}
+
+/*
+ * Forced colours (W2, docs/BARRIEREFREIHEIT.md): the system draws in its own few colours and
+ * leaves out every shadow. What draws a line, a state or the focus with a shadow would
+ * vanish there, so it is drawn in the colours of the system: the focus as an outline for
+ * every element, the line of a field and the marks of a choice (data-mark) as before, but in
+ * system colours, which forced-color-adjust: none keeps.
+ */
+@media (forced-colors: active) {
+  :focus-visible {
+    outline: 2px solid Highlight !important;
+    outline-offset: 2px !important;
+  }
+  /* The line for something new draws its frame with a shadow: an outline instead. */
+  [data-quick-field] {
+    outline: 1px solid CanvasText;
+    outline-offset: -1px;
+    &:focus-within {
+      outline: 2px solid Highlight;
+      outline-offset: -2px;
+    }
+  }
+  /* A filled or framed button keeps a frame where its surface is gone. */
+  [data-framed] {
+    border: 1px solid ButtonText;
+  }
+  .field,
+  [data-mark] {
+    forced-color-adjust: none;
+  }
+  .field {
+    background-color: Field;
+    color: FieldText;
+    box-shadow: inset 0 0 0 1px FieldText;
+    &::placeholder {
+      color: GrayText;
+    }
+    &:hover {
+      box-shadow: inset 0 0 0 1px FieldText;
+    }
+    &:focus,
+    &:focus-visible,
+    &[aria-expanded="true"] {
+      box-shadow: inset 0 0 0 2px Highlight;
+    }
+    &:disabled {
+      color: GrayText;
+      box-shadow: inset 0 0 0 1px GrayText;
+    }
+  }
+  [data-mark="box"],
+  [data-mark="check"],
+  [data-mark="radio"] {
+    background-color: Canvas;
+    color: CanvasText;
+    box-shadow: inset 0 0 0 1.5px CanvasText;
+  }
+  :checked + [data-mark="box"],
+  :checked + [data-mark="check"] {
+    background-color: Highlight;
+    color: HighlightText;
+    box-shadow: none;
+    & path {
+      stroke: HighlightText;
+    }
+  }
+  :checked + [data-mark="radio"],
+  [data-mark="tile"]:has(:checked) [data-mark="radio"] {
+    box-shadow: inset 0 0 0 5px Highlight;
+  }
+  :disabled + [data-mark] {
+    box-shadow: inset 0 0 0 1.5px GrayText;
+  }
+  [data-mark="tile"] {
+    background-color: Canvas;
+    color: CanvasText;
+    box-shadow: inset 0 0 0 1px CanvasText;
+    &:has(:checked) {
+      box-shadow: inset 0 0 0 2px Highlight;
+    }
+  }
+  [data-mark="segment"] {
+    color: CanvasText;
+    &:has(:checked) {
+      background-color: Highlight;
+      color: HighlightText;
+    }
+  }
+  /* The switch: a track with a line, the knob in the colour of text; on, both in the highlight. */
+  [role="switch"] {
+    forced-color-adjust: none;
+    background-color: Canvas;
+    box-shadow: inset 0 0 0 1px CanvasText;
+    &::after {
+      background-color: CanvasText;
+    }
+    &[aria-checked="true"] {
+      background-color: Highlight;
+      box-shadow: none;
+      &::after {
+        background-color: HighlightText;
+      }
+    }
+  }
+}
+
+/* A field of several lines: as high as its text, at least three lines. */
+@utility field-area {
+  height: auto;
+  min-height: calc(4.5rem + 2 * var(--hit));
+  padding-block: 0.5rem;
+  line-height: 1.5;
+  resize: vertical;
+}
+
+/*
+ * A name that does not fit on one line (V65): it wraps to a second line, with hyphens where
+ * the language allows; a single long word breaks as well. Only what needs a third line is
+ * cut with "…". Names in lists, menus and titles use it; a chip or a bar keeps one line.
+ */
+@utility name-wrap {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
+  overflow: hidden;
+  overflow-wrap: anywhere;
+  hyphens: auto;
+}
+
+/* The label above a field: 13px, semi-bold, in the colour of text. */
+@utility field-label {
+  font-size: var(--text-sm);
+  line-height: var(--text-sm--line-height);
+  font-weight: 600;
+  color: var(--text);
+}
+
+/*
+ * A long list or column (from 60 entries): the browser leaves out what is out of sight, so a
+ * board with a thousand cards scrolls smoothly. The search of the browser and screen readers
+ * still find every entry. The margin keeps focus rings and the pulse at the edge whole.
+ */
+@media screen {
+  ul:has(> :nth-child(60)) > li[data-task-row] {
+    content-visibility: auto;
+    contain-intrinsic-block-size: auto 6rem;
+    overflow-clip-margin: 4px;
+  }
+}
+
+/*
+ * "Overdrive" (J7): in the dark a card has an edge of glass, a line of 1 px inside its frame
+ * from the first glow to the second at 35 % opacity. Nothing behind a card is blurred: with
+ * many cards that costs too much. The glow is decoration only, never text.
+ */
+[data-template="overdrive"][data-mode="dark"] [data-card]::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  padding: 1px;
+  background: linear-gradient(135deg, var(--glow-a), var(--glow-b));
+  opacity: 0.35;
+  mask:
+    linear-gradient(#000 0 0) content-box,
+    linear-gradient(#000 0 0);
+  mask-composite: exclude;
+  pointer-events: none;
+}
+@media (prefers-color-scheme: dark) {
+  [data-template="overdrive"]:not([data-mode]) [data-card]::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    border-radius: inherit;
+    padding: 1px;
+    background: linear-gradient(135deg, var(--glow-a), var(--glow-b));
+    opacity: 0.35;
+    mask:
+      linear-gradient(#000 0 0) content-box,
+      linear-gradient(#000 0 0);
+    mask-composite: exclude;
+    pointer-events: none;
+  }
+}
+
+/*
+ * The pulse of a card that is high or overdue (J6): a ring of 1 px whose opacity moves
+ * between 25 % and 60 % in four seconds. Only the opacity moves. Every card starts at the
+ * same point of the clock (--pulse-delay), so all beat together.
+ */
+[data-pulse]::before {
+  content: "";
+  position: absolute;
+  inset: -1px;
+  border-radius: inherit;
+  box-shadow: 0 0 0 1px var(--pulse-colour);
+  opacity: 0.25;
+  animation: card-pulse 4s ease-in-out infinite;
+  animation-delay: var(--pulse-delay, 0ms);
+  pointer-events: none;
+}
+[data-pulse="danger"] {
+  --pulse-colour: var(--danger);
+}
+[data-pulse="accent"] {
+  --pulse-colour: var(--accent);
+}
+@keyframes card-pulse {
+  0%,
+  100% {
+    opacity: 0.25;
+  }
+  50% {
+    opacity: 0.6;
+  }
+}
+
+/*
+ * The light cone of "Overdrive" (J6): a soft round glow behind the cards that follows the
+ * mouse or the pen. Only in this template and only with a fine pointer; it moves by
+ * transform and fades in and out by opacity.
+ */
+[data-spotlight] {
+  display: none;
+}
+@media (pointer: fine) {
+  [data-template="overdrive"] [data-spotlight] {
+    display: block;
+  }
+}
+[data-spotlight] > div {
+  position: absolute;
+  top: -380px;
+  left: -380px;
+  width: 760px;
+  height: 760px;
+  border-radius: 50%;
+  background: radial-gradient(
+    closest-side,
+    color-mix(in srgb, var(--glow-a, var(--accent)) 13%, transparent),
+    transparent
+  );
+  opacity: 0;
+  transform: translate(var(--spot-x, 0), var(--spot-y, 0));
+  transition: opacity var(--dur-open) var(--ease-soft);
+}
+[data-spotlight] > div[data-on] {
+  opacity: 1;
+}
+
+/*
+ * The scan line of the AI (Phase 8c): a bright band in the first glow (or the accent) runs
+ * once from top to bottom over the task window. Only transform and opacity move.
+ */
+.scan-line {
+  border-bottom: 1px solid var(--glow-a, var(--accent));
+  background: linear-gradient(
+    180deg,
+    transparent,
+    color-mix(in srgb, var(--glow-a, var(--accent)) 18%, transparent) 75%,
+    color-mix(in srgb, var(--glow-a, var(--accent)) 45%, transparent)
+  );
+  transform: translateY(-100%);
+  animation: scan-down 1.25s cubic-bezier(0.4, 0, 0.2, 1) forwards;
+}
+@keyframes scan-down {
+  0% {
+    transform: translateY(-100%);
+    opacity: 1;
+  }
+  85% {
+    opacity: 1;
+  }
+  100% {
+    transform: translateY(var(--scan-to, 100vh));
+    opacity: 0;
+  }
+}
+
+/*
+ * Printing (B9, design guide "Druckansicht"): the sheet is light also in the dark mode, by
+ * the colour scheme the tokens follow, not by fixed colours. Rows do not break across pages,
+ * headings stay with their first row, and the edge of glass of "Overdrive" is left out.
+ */
+@media print {
+  :root,
+  [data-mode] {
+    color-scheme: light !important;
+  }
+
+  [data-template="overdrive"] [data-card]::after {
+    display: none !important;
+  }
+
+  li,
+  tr {
+    break-inside: avoid;
+  }
+
+  /*
+   * Ctrl+P on any other page (B9): the sheet shows the page, not the shell around it. A stopgap;
+   * the good way is the print view. Areas that scroll on a phone get their full height, and the
+   * effects stay on the screen.
+   */
+  [data-page-scroll] {
+    height: auto !important;
+    overflow: visible !important;
+  }
+
+  .max-md\:h-dvh {
+    height: auto !important;
+  }
+
+  [data-page-scroll] > header button,
+  [data-page-scroll] > header input,
+  [data-page-scroll] > header [role="search"],
+  [data-dock],
+  [data-notices],
+  [data-selection-bar],
+  [data-spotlight],
+  [data-radix-popper-content-wrapper],
+  [role="dialog"] {
+    display: none !important;
+  }
+
+  *,
+  *::before,
+  *::after {
+    animation: none !important;
+    transition: none !important;
+  }
+
+  [data-pulse] {
+    box-shadow: none !important;
+  }
+
+  h1,
+  h2,
+  h3 {
+    break-after: avoid;
+  }
+}
+
+@page {
+  margin: 15mm;
+}
+
+/* A wide table goes across the page (B9). */
+@page wide {
+  size: landscape;
+}

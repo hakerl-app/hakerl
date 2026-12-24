@@ -1,0 +1,222 @@
+/*
+ * The two pages of the extension (F7) in the building blocks of "Gestaltung 2"
+ * (design guide): fields with a line in the track colour and a 2 px accent focus, one primary
+ * button, a plain button beside it, 8 px radius, 44 px targets. The colours come from
+ * design/tokens.json (template "Stahlblau"); the build puts them in front of this file.
+ */
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+html {
+  color-scheme: light dark;
+}
+
+body {
+  margin: 0;
+  background: var(--bg);
+  color: var(--text);
+  font:
+    400 14px/1.45 Inter,
+    "Segoe UI",
+    system-ui,
+    -apple-system,
+    sans-serif;
+}
+
+body.popup {
+  width: 360px;
+  max-width: 100vw;
+}
+
+main {
+  padding: 16px;
+}
+
+body.options main {
+  max-width: 560px;
+  margin: 0 auto;
+  padding: 32px 16px;
+}
+
+h1 {
+  margin: 0 0 12px;
+  font:
+    600 20px/1.3 "Space Grotesk",
+    Inter,
+    system-ui,
+    sans-serif;
+}
+
+body.options h1 {
+  font-size: 24px;
+}
+
+p {
+  margin: 0;
+}
+
+.stack {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.stack[hidden],
+[hidden] {
+  display: none !important;
+}
+
+.field {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+label {
+  font-size: 13px;
+  font-weight: 600;
+}
+
+input,
+textarea,
+select {
+  width: 100%;
+  min-height: 44px;
+  padding: 10px 12px;
+  border: 1px solid var(--track);
+  border-radius: 8px;
+  background: var(--surface);
+  color: var(--text);
+  font: inherit;
+}
+
+textarea {
+  min-height: 88px;
+  resize: vertical;
+}
+
+input:hover,
+textarea:hover,
+select:hover {
+  border-color: var(--muted);
+}
+
+input:focus-visible,
+textarea:focus-visible,
+select:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: -1px;
+  border-color: var(--accent);
+}
+
+input[aria-invalid="true"],
+textarea[aria-invalid="true"] {
+  border-color: var(--danger);
+}
+
+.hint {
+  color: var(--muted);
+  font-size: 13px;
+}
+
+.error {
+  color: var(--danger);
+  font-size: 13px;
+}
+
+.error:empty {
+  display: none;
+}
+
+.warning {
+  padding: 12px;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  font-weight: 500;
+}
+
+[role="status"]:empty {
+  display: none;
+}
+
+[role="status"]:focus {
+  outline: none;
+}
+
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+button,
+a.secondary {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 44px;
+  padding: 0 16px;
+  border: 1px solid transparent;
+  border-radius: 8px;
+  font: inherit;
+  text-decoration: none;
+  cursor: pointer;
+}
+
+button.primary {
+  background: var(--accent);
+  color: var(--on-accent);
+  font-weight: 600;
+}
+
+a.secondary {
+  border-color: var(--border);
+  background: var(--surface);
+  color: var(--text);
+  font-weight: 500;
+}
+
+button.plain {
+  background: transparent;
+  color: var(--soft-text);
+  font-weight: 500;
+}
+
+button.plain:hover {
+  background: var(--soft);
+}
+
+button.plain.danger {
+  color: var(--danger);
+}
+
+button:disabled {
+  background: var(--well);
+  color: var(--muted);
+  cursor: default;
+}
+
+button:focus-visible,
+a:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+@media (forced-colors: active) {
+  button,
+  a.secondary,
+  input,
+  textarea,
+  select {
+    border: 1px solid ButtonText;
+  }
+
+  :focus-visible {
+    outline: 2px solid Highlight !important;
+  }
+}

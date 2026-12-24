@@ -1,0 +1,68 @@
+Return-Path: <anna@example.com>
+Delivered-To: aufgaben+k3y8x2m4q7ab@firma.at
+From: Anna Kern <Anna@Example.com>
+To: "Aufgaben" <aufgaben+k3y8x2m4q7ab@firma.at>
+Subject: =?utf-8?Q?AW:_WG:_Angebot_f=C3=BCr_Familie_Berger?=
+Date: Fri, 18 Dec 2026 09:12:00 +0100
+Message-ID: <angebot-1@example.com>
+MIME-Version: 1.0
+Content-Type: multipart/mixed; boundary="mixed"
+
+--mixed
+Content-Type: multipart/related; boundary="related"
+
+--related
+Content-Type: multipart/alternative; boundary="alt"
+
+--alt
+Content-Type: text/plain; charset=utf-8
+Content-Transfer-Encoding: quoted-printable
+
+Bitte das Angebot bis Freitag pr=C3=BCfen.   
+
+
+
+#Vertrieb @max morgen !1
+
+Gr=C3=BC=C3=9Fe
+Anna
+--alt
+Content-Type: text/html; charset=utf-8
+
+<p>Bitte das Angebot bis Freitag prüfen.</p><p>Grüße<br>Anna<img src="cid:logo"></p>
+--alt--
+--related
+Content-Type: image/png; name="logo.png"
+Content-Disposition: inline; filename="logo.png"
+Content-ID: <logo>
+Content-Transfer-Encoding: base64
+
+iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP4//8/AAX+Av4N70a4
+AAAAAElFTkSuQmCC
+--related--
+--mixed
+Content-Type: application/pdf; name="Angebot.pdf"
+Content-Disposition: attachment; filename="Angebot.pdf"
+Content-Transfer-Encoding: base64
+
+JVBERi0xLjQKMSAwIG9iajw8Pj5lbmRvYmoKdHJhaWxlcjw8Pj4KJSVFT0YK
+--mixed
+Content-Type: image/png; name="Plan.png"
+Content-Disposition: attachment; filename="Plan.png"
+Content-Transfer-Encoding: base64
+
+iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP4//8/AAX+Av4N70a4
+AAAAAElFTkSuQmCC
+--mixed
+Content-Type: application/octet-stream; name="setup.exe"
+Content-Disposition: attachment; filename="setup.exe"
+Content-Transfer-Encoding: base64
+
+TVqQAA==
+--mixed
+Content-Type: image/png; name="falsch.png"
+Content-Disposition: attachment; filename="falsch.png"
+Content-Transfer-Encoding: base64
+
+a2VpbiBCaWxk
+--mixed--

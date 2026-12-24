@@ -1,0 +1,1682 @@
+// Prisma schema for Hakerl. Table and column names are snake_case in PostgreSQL.
+
+generator client {
+  provider = "prisma-client"
+  output   = "../src/generated/prisma"
+  // Module format and import file extensions are inferred from package.json ("type": "module")
+  // and tsconfig.json ("module": "nodenext").
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+/// Key/value store for system-wide settings (later: AI settings, two-factor policy, ...).
+/// The voice of the AI in a user's plan of the day (K17).
+enum AiTone {
+  FACTUAL
+  SERGEANT
+  CYNIC
+  ZEN
+}
+
+model SystemSetting {
+  key       String   @id
+  value     Json
+  updatedAt DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  @@map("system_settings")
+}
+
+enum SystemRole {
+  ADMIN
+  MEMBER
+
+  @@map("system_role")
+}
+
+/// A person who can sign in. Accounts are created by an admin only (no self-registration).
+model User {
+  id                   String                @id @default(uuid(7)) @db.Uuid
+  /// Login name, stored in lower case.
+  email                String                @unique
+  name                 String
+  /// Short code shown in avatars, e.g. "AK".
+  initials             String
+  /// Argon2id hash in PHC string format.
+  passwordHash         String                @map("password_hash")
+  role                 SystemRole            @default(MEMBER)
+  /// Set after an admin reset: the user has to choose a new password at the next sign-in.
+  mustChangePassword   Boolean               @default(false) @map("must_change_password")
+  /// Set while an admin has blocked the account ("gesperrt").
+  disabledAt           DateTime?             @map("disabled_at") @db.Timestamptz(3)
+  failedLoginCount     Int                   @default(0) @map("failed_login_count")
+  /// Temporary lock after too many failed sign-ins.
+  lockedUntil          DateTime?             @map("locked_until") @db.Timestamptz(3)
+  timezone             String                @default("Europe/Vienna")
+  /// The language of the interface, the mails and the push messages (J8): "de" or "en".
+  language             String                @default("de")
+  /// When the user last moved to another time zone. For 24 hours after that the daily limit
+  /// of AI calls counts the last 24 hours, not the day of the new zone (K8).
+  timezoneChangedAt    DateTime?             @map("timezone_changed_at") @db.Timestamptz(3)
+  /// Two-factor sign-in (I4): the secret of the authenticator app, encrypted with a key from
+  /// APP_SECRET. Set together with totpEnabledAt once the user has proved a first code.
+  totpSecretSealed     String?               @map("totp_secret_sealed")
+  /// A secret that is being set up and not confirmed yet.
+  totpPendingSealed    String?               @map("totp_pending_sealed")
+  totpEnabledAt        DateTime?             @map("totp_enabled_at") @db.Timestamptz(3)
+  /// The 30-second step of the last code that was accepted: no code works twice.
+  totpLastStep         Int?                  @map("totp_last_step")
+  recoveryCodes        RecoveryCode[]
+  loginTickets         LoginTicket[]
+  /// The calendar day, on the user's own clocks, of the last daily check for due tasks (D3).
+  /// The check tells a user once per day about tasks that are due today or overdue.
+  dueNoticedOn         DateTime?             @map("due_noticed_on") @db.Date
+  themeTemplate        String                @default("stahlblau") @map("theme_template")
+  themeMode            String                @default("system") @map("theme_mode")
+  /// The picture behind the pages (V72); "none" is the plain surface.
+  themeBackground      String                @default("waves") @map("theme_background")
+  themeBlur            String                @default("soft") @map("theme_blur")
+  /// "Bewegung und Effekte" and "Töne" (J6), for all devices of the user.
+  effectsEnabled       Boolean               @default(true) @map("effects_enabled")
+  soundsEnabled        Boolean               @default(true) @map("sounds_enabled")
+  /// "Feierabend-Hinweis" (B13).
+  afterHoursGuard      Boolean               @default(false) @map("after_hours_guard")
+  /// Keys of one letter ("N", "/") in the whole app (W5, WCAG 2.1.4); Ctrl+K always works.
+  singleKeyShortcuts   Boolean               @default(true) @map("single_key_shortcuts")
+  /// The voice of the AI in the own plan of the day (K17).
+  aiTone               AiTone                @default(FACTUAL) @map("ai_tone")
+  /// Signing in with a Microsoft account (F2): the fixed id ("oid") of the Microsoft account in
+  /// the one directory; set at the first sign-in with Microsoft, cleared when disconnected.
+  microsoftOid         String?               @unique @map("microsoft_oid")
+  /// The address of the Microsoft account as Microsoft named it, for display only.
+  microsoftName        String?               @map("microsoft_name")
+  microsoftLinkedAt    DateTime?             @map("microsoft_linked_at") @db.Timestamptz(3)
+  /// The key in the own address for tasks by e-mail (F6); made when it is first asked for.
+  mailKey              String?               @unique @map("mail_key")
+  /// E-mails at once or as one mail a day (D4).
+  emailMode            EmailMode             @default(INSTANT) @map("email_mode")
+  /// The calendar day, on the user's own clocks, of the last daily mail (D4).
+  digestSentOn         DateTime?             @map("digest_sent_on") @db.Date
+  /// The weekly report by e-mail (D12), and the Monday of the last week it went out for.
+  weekMail             Boolean               @default(false) @map("week_mail")
+  weekMailSentOn       DateTime?             @map("week_mail_sent_on") @db.Date
+  createdAt            DateTime              @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt            DateTime              @updatedAt @map("updated_at") @db.Timestamptz(3)
+  sessions             Session[]
+  teams                TeamMember[]
+  ownedProjects        Project[]
+  projectShares        ProjectMember[]
+  createdTasks         Task[]
+  attachments          Attachment[]
+  externalCalendars    ExternalCalendar[]
+  passkeys             Passkey[]
+  passkeyChallenges    PasskeyChallenge[]
+  notesCreated         Note[]                @relation("NoteCreatedBy")
+  notesUpdated         Note[]                @relation("NoteUpdatedBy")
+  approvalsAsked       Approval[]            @relation("ApprovalAskedBy")
+  approvalsToDecide    Approval[]            @relation("ApprovalDecider")
+  comments             Comment[]
+  mentions             CommentMention[]
+  reminders            Reminder[]
+  notifications        Notification[]        @relation("NotificationUser")
+  causedNotifications  Notification[]        @relation("NotificationActor")
+  notificationSettings NotificationSetting[]
+  assignedTasks        TaskAssignee[]
+  watchedTasks         TaskWatcher[]
+  timeEntries          TimeEntry[]
+  placementsAdded      TaskPlacement[]
+  myDay                MyDayEntry[]
+  folders              Folder[]
+  savedFilters         SavedFilter[]
+  favorites            Favorite[]
+  taskTemplates        TaskTemplate[]
+  projectTemplates     ProjectTemplate[]
+  aiCalls              AiCall[]
+  pushSubscriptions    PushSubscription[]
+  teamsMessages        TeamsMessage[]
+  taskRelations        TaskRelation[]
+  taskEvents           TaskEvent[]
+  auditActs            AuditEvent[]          @relation("AuditActor")
+  auditMentions        AuditEvent[]          @relation("AuditTarget")
+  apiTokens            ApiToken[]
+  calendarFeed         CalendarFeed?
+  webhooks             Webhook[]
+  ruleRuns             RuleRun[]
+  savedRules           ProjectRule[]
+  formsAssigned        ProjectForm[]         @relation("FormAssignee")
+  formsSetUp           ProjectForm[]         @relation("FormSetUpBy")
+  formRequests         FormRequest[]
+
+  @@map("users")
+}
+
+/// A recovery code for the two-factor sign-in (I4): works once, in place of a code of the app.
+/// Only the SHA-256 of the code is stored; the code itself is shown once.
+model RecoveryCode {
+  id        String    @id @default(uuid(7)) @db.Uuid
+  userId    String    @map("user_id") @db.Uuid
+  user      User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  codeHash  String    @map("code_hash")
+  usedAt    DateTime? @map("used_at") @db.Timestamptz(3)
+  createdAt DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  @@unique([userId, codeHash])
+  @@map("recovery_codes")
+}
+
+/// The time between the right password and the second factor (I4): a short-lived ticket in a
+/// cookie of its own. It opens no session by itself; only its SHA-256 is stored.
+model LoginTicket {
+  id        String   @id @default(uuid(7)) @db.Uuid
+  tokenHash String   @unique @map("token_hash")
+  userId    String   @map("user_id") @db.Uuid
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  expiresAt DateTime @map("expires_at") @db.Timestamptz(3)
+  /// How the first step was done: "PASSWORD" or "MICROSOFT" (F2).
+  method    String   @default("PASSWORD")
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  @@index([expiresAt])
+  @@map("login_tickets")
+}
+
+/// A passkey of a user (I13): the device keeps the private key, here is the public one.
+model Passkey {
+  id           String    @id @default(uuid(7)) @db.Uuid
+  userId       String    @map("user_id") @db.Uuid
+  user         User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  credentialId String    @unique @map("credential_id")
+  publicKey    Bytes     @map("public_key")
+  /// Uses the device counts; one that goes back is a copy.
+  counter      BigInt
+  transports   String[]
+  name         String
+  createdAt    DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
+  lastUsedAt   DateTime? @map("last_used_at") @db.Timestamptz(3)
+
+  @@index([userId])
+  @@map("passkeys")
+}
+
+/// An open request to a device (I13). It works once, for minutes, in the browser that has
+/// the cookie. With a user while a passkey is added, without one while somebody signs in.
+model PasskeyChallenge {
+  id        String   @id @default(uuid(7)) @db.Uuid
+  tokenHash String   @unique @map("token_hash")
+  userId    String?  @map("user_id") @db.Uuid
+  user      User?    @relation(fields: [userId], references: [id], onDelete: Cascade)
+  challenge String
+  expiresAt DateTime @map("expires_at") @db.Timestamptz(3)
+
+  @@index([expiresAt])
+  @@map("passkey_challenges")
+}
+
+/// A signed-in browser. The cookie holds a random token; only its SHA-256 hash is stored.
+model Session {
+  id                String             @id @default(uuid(7)) @db.Uuid
+  tokenHash         String             @unique @map("token_hash")
+  userId            String             @map("user_id") @db.Uuid
+  user              User               @relation(fields: [userId], references: [id], onDelete: Cascade)
+  createdAt         DateTime           @default(now()) @map("created_at") @db.Timestamptz(3)
+  /// Sessions expire after 30 days without use.
+  lastUsedAt        DateTime           @default(now()) @map("last_used_at") @db.Timestamptz(3)
+  ip                String?
+  userAgent         String?            @map("user_agent")
+  pushSubscriptions PushSubscription[]
+
+  @@index([userId])
+  @@map("sessions")
+}
+
+/// A device that takes push messages (D5), as its push service gave it to the browser. It
+/// belongs to the session that signed it up: signing out or ending the session removes it.
+model PushSubscription {
+  id            String    @id @default(uuid(7)) @db.Uuid
+  userId        String    @map("user_id") @db.Uuid
+  user          User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  sessionId     String    @map("session_id") @db.Uuid
+  session       Session   @relation(fields: [sessionId], references: [id], onDelete: Cascade)
+  /// The address of the push service for this device; https and a known service only.
+  endpoint      String    @unique
+  p256dh        String
+  auth          String
+  /// What the browser said it is, e.g. "Chrome auf Android", to tell the devices apart.
+  label         String?   @db.VarChar(100)
+  createdAt     DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
+  lastSuccessAt DateTime? @map("last_success_at") @db.Timestamptz(3)
+
+  @@index([userId])
+  @@map("push_subscriptions")
+}
+
+/// A group of users. Projects can be shared with a team (D1). Admins manage teams.
+model Team {
+  id            String          @id @default(uuid(7)) @db.Uuid
+  name          String          @unique
+  createdAt     DateTime        @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt     DateTime        @updatedAt @map("updated_at") @db.Timestamptz(3)
+  members       TeamMember[]
+  projectShares ProjectMember[]
+
+  @@map("teams")
+}
+
+model TeamMember {
+  teamId String @map("team_id") @db.Uuid
+  userId String @map("user_id") @db.Uuid
+  team   Team   @relation(fields: [teamId], references: [id], onDelete: Cascade)
+  user   User   @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@id([teamId, userId])
+  @@index([userId])
+  @@map("team_members")
+}
+
+enum CustomerStatus {
+  ACTIVE
+  ARCHIVED
+
+  @@map("customer_status")
+}
+
+/// Entry of the customer list (C16). Archived customers stay visible on old tasks
+/// but can no longer be chosen. Customers are never deleted.
+model Customer {
+  id        String         @id @default(uuid(7)) @db.Uuid
+  name      String         @unique
+  /// Short code, e.g. "ACME".
+  code      String         @unique
+  status    CustomerStatus @default(ACTIVE)
+  createdAt DateTime       @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt DateTime       @updatedAt @map("updated_at") @db.Timestamptz(3)
+  projects  Project[]
+  tasks     Task[]
+
+  @@map("customers")
+}
+
+enum ProjectVisibility {
+  /// Only the owner and explicitly added persons and teams.
+  PRIVATE
+  /// Every user, with the project's default role.
+  TEAM
+
+  @@map("project_visibility")
+}
+
+enum ProjectRole {
+  READ
+  EDIT
+
+  @@map("project_role")
+}
+
+/// Container for tasks (spec 3 and 4.1). A list is a project with one column.
+/// The owner is a single user; other access comes from the visibility and from shares.
+enum ProjectKind {
+  PROJECT
+  LIST
+  INBOX
+}
+
+model Project {
+  id            String            @id @default(uuid(7)) @db.Uuid
+  name          String
+  /// PROJECT: with a board. LIST: a simple list (B5, B6). INBOX: the personal list of its owner
+  /// for tasks without a project (B3); one per user (index projects_one_inbox_per_owner).
+  kind          ProjectKind       @default(PROJECT)
+  visibility    ProjectVisibility
+  /// Role of everybody for visibility TEAM ("Bearbeiten" unless the owner chooses "Nur lesen").
+  defaultRole   ProjectRole       @default(EDIT) @map("default_role")
+  ownerId       String            @map("owner_id") @db.Uuid
+  owner         User              @relation(fields: [ownerId], references: [id], onDelete: Restrict)
+  customerId    String?           @map("customer_id") @db.Uuid
+  customer      Customer?         @relation(fields: [customerId], references: [id], onDelete: Restrict)
+  createdAt     DateTime          @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt     DateTime          @updatedAt @map("updated_at") @db.Timestamptz(3)
+  /// Soft delete (trash, A13).
+  deletedAt     DateTime?         @map("deleted_at") @db.Timestamptz(3)
+  /// Archive (C5): the project is put aside. Everybody with access can still read it, nobody
+  /// changes it, and its tasks stay out of the views across projects until it is restored.
+  archivedAt    DateTime?         @map("archived_at") @db.Timestamptz(3)
+  /// The AI switch of the project (K6): owner or admin turn the AI off for its tasks. It only
+  /// counts while the AI is on for the installation.
+  aiEnabled     Boolean           @default(true) @map("ai_enabled")
+  /// The colour of the project (C15): one of PROJECT_COLORS (packages/shared/src/projects.ts),
+  /// the colours of the labels without red; or none. CHECK projects_color_known.
+  color         String?
+  /// The project this one lies under (C9, spec 4.4): at most three levels, never in a
+  /// circle. Access is not inherited. When the parent is deleted for good, this one is free.
+  parentId      String?           @map("parent_id") @db.Uuid
+  parent        Project?          @relation("ProjectParent", fields: [parentId], references: [id], onDelete: SetNull)
+  children      Project[]         @relation("ProjectParent")
+  members       ProjectMember[]
+  fields        ProjectField[]
+  /// Buttons of the project (E4): steps that run on a task with one click.
+  buttons       ProjectButton[]
+  /// Rules of the project (E3): "Wenn … dann …".
+  rules         ProjectRule[]
+  /// The form of the project (E5): requests become tasks.
+  form          ProjectForm?
+  /// Tasks of other projects that stand in this one too (A17).
+  placements    TaskPlacement[]
+  columns       Column[]
+  notes         Note[]
+  tasks         Task[]
+  notifications Notification[]
+  aiCalls       AiCall[]
+
+  folderItems  FolderItem[]
+  savedFilters SavedFilter[]
+  favorites    Favorite[]
+
+  /// The address of the Teams workflow of the project (D10), sealed with SecretBox; never
+  /// the address itself. Only the owner sets it.
+  teamsWebhookSealed String?        @map("teams_webhook_sealed")
+  /// The last four characters of the address, to recognise it.
+  teamsWebhookHint   String?        @map("teams_webhook_hint") @db.VarChar(4)
+  teamsWebhookSetAt  DateTime?      @map("teams_webhook_set_at") @db.Timestamptz(3)
+  teamsMessages      TeamsMessage[]
+
+  webhooks Webhook[]
+
+  @@index([ownerId])
+  @@index([parentId])
+  @@map("projects")
+}
+
+/// A share of a project with one person or one team (exactly one of user_id / team_id is set;
+/// the migration adds a CHECK constraint for that).
+model ProjectMember {
+  id        String      @id @default(uuid(7)) @db.Uuid
+  projectId String      @map("project_id") @db.Uuid
+  project   Project     @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  userId    String?     @map("user_id") @db.Uuid
+  user      User?       @relation(fields: [userId], references: [id], onDelete: Cascade)
+  teamId    String?     @map("team_id") @db.Uuid
+  team      Team?       @relation(fields: [teamId], references: [id], onDelete: Cascade)
+  role      ProjectRole
+
+  @@unique([projectId, userId])
+  @@unique([projectId, teamId])
+  @@index([userId])
+  @@index([teamId])
+  @@map("project_members")
+}
+
+/// Ordered section of a project. A list is a project with exactly one column.
+model Column {
+  id         String          @id @default(uuid(7)) @db.Uuid
+  projectId  String          @map("project_id") @db.Uuid
+  project    Project         @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  name       String
+  /// Order within the project, starting at 0.
+  position   Int
+  /// The done column (C11, spec 4.4): what is checked off lies here. At most one per
+  /// project (index columns_one_done_per_project).
+  isDone     Boolean         @default(false) @map("is_done")
+  /// At most so many open cards (C13, spec 4.18): shown, never enforced. 1 to 99 or
+  /// null; never on the done column (CHECK constraints in the migration).
+  wipLimit   Int?            @map("wip_limit")
+  createdAt  DateTime        @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt  DateTime        @updatedAt @map("updated_at") @db.Timestamptz(3)
+  tasks      Task[]
+  placements TaskPlacement[]
+  /// Forms whose requests land here (E5).
+  forms      ProjectForm[]
+
+  /// Target of the reference from tasks (column and project together).
+  @@unique([id, projectId])
+  @@index([projectId, position])
+  @@map("columns")
+}
+
+/// A task belongs to exactly one project and one column and inherits the project's rights.
+model Task {
+  id              String         @id @default(uuid(7)) @db.Uuid
+  projectId       String         @map("project_id") @db.Uuid
+  project         Project        @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  columnId        String         @map("column_id") @db.Uuid
+  /// The column is one of the task's own project: the database itself refuses anything else.
+  column          Column         @relation(fields: [columnId, projectId], references: [id, projectId], onDelete: Restrict)
+  title           String
+  /// Markdown.
+  description     String         @default("")
+  /// "Erledigt" is a field of the task, not the column (spec 4.4).
+  done            Boolean        @default(false)
+  doneAt          DateTime?      @map("done_at") @db.Timestamptz(3)
+  /// Four levels (A6).
+  priority        TaskPriority   @default(NONE)
+  /// The star "Wichtig" (A6).
+  starred         Boolean        @default(false)
+  /// Own customer of the task (C16). Null means: the customer of the project applies.
+  customerId      String?        @map("customer_id") @db.Uuid
+  customer        Customer?      @relation(fields: [customerId], references: [id], onDelete: Restrict)
+  assignees       TaskAssignee[]
+  watchers        TaskWatcher[]
+  timeEntries     TimeEntry[]
+  subtasks        Subtask[]
+  labels          TaskLabel[]
+  attachments     Attachment[]
+  notes           NoteTask[]
+  approvals       Approval[]
+  comments        Comment[]
+  reminders       Reminder[]
+  notifications   Notification[]
+  myDay           MyDayEntry[]
+  /// Calendar day the task is due (A2). With a time of day: the day in the time zone of the
+  /// user who set it.
+  dueDate         DateTime?      @map("due_date") @db.Date
+  /// The exact instant, only when a time of day was given.
+  dueAt           DateTime?      @map("due_at") @db.Timestamptz(3)
+  /// Imported with a due date that was already there or past (F3): the daily check tells
+  /// nobody about it. A trigger clears it as soon as the due date changes (see the migration).
+  dueQuiet        Boolean        @default(false) @map("due_quiet")
+  /// The day the work begins (A3). Never after the day of the due date.
+  startDate       DateTime?      @map("start_date") @db.Date
+  /// The day the task must be done by (A20), independent of the due date.
+  deadline        DateTime?      @db.Date
+  /// Progress in percent set by hand (A18); null means: from the checklist.
+  progress        Int?           @db.SmallInt
+  /// The estimate in minutes (A16), at most 999 hours; null for none.
+  estimateMinutes Int?           @map("estimate_minutes")
+  /// The sum of the entries of time spent (A16), kept along with them.
+  loggedMinutes   Int            @default(0) @map("logged_minutes")
+  /// A milestone (C14): a point in time without a start.
+  milestone       Boolean        @default(false)
+  /// Order within the column, starting at 0.
+  position        Int
+  /// Null once the account that made it is deleted (I6): the task stays.
+  creatorId       String?        @map("creator_id") @db.Uuid
+  creator         User?          @relation(fields: [creatorId], references: [id], onDelete: SetNull)
+  createdAt       DateTime       @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt       DateTime       @updatedAt @map("updated_at") @db.Timestamptz(3)
+  /// Repetition (A5): a rule as in packages/shared/src/recurrence.ts, or null.
+  recurrence      Json?
+  /// All tasks that came from one repeating task share this id (the id of the first one).
+  seriesId        String?        @map("series_id") @db.Uuid
+  /// The task that was created when this one was checked off.
+  nextTaskId      String?        @unique @map("next_task_id") @db.Uuid
+  nextTask        Task?          @relation("TaskSeries", fields: [nextTaskId], references: [id], onDelete: SetNull)
+  previousTask    Task?          @relation("TaskSeries")
+  /// Archive (A13): a done task that was put aside. It is off the board but not deleted.
+  archivedAt      DateTime?      @map("archived_at") @db.Timestamptz(3)
+  /// Soft delete: the task is in the trash and can be restored for 30 days (A13).
+  deletedAt       DateTime?      @map("deleted_at") @db.Timestamptz(3)
+
+  teamsMessages TeamsMessage[]
+  /// Relations to other tasks (A14), stored once with a direction.
+  relationsFrom TaskRelation[]   @relation("TaskRelationFrom")
+  relationsTo   TaskRelation[]   @relation("TaskRelationTo")
+  events        TaskEvent[]
+  fieldValues   TaskFieldValue[]
+  /// The other projects the task stands in (A17); its own project is its home project.
+  placements    TaskPlacement[]
+  ruleRuns      RuleRun[]
+  ruleOccasions RuleOccasion[]
+  formRequests  FormRequest[]
+
+  /// The key the device of the creator gave it (H2): sent twice, a task is made once.
+  clientKey String? @map("client_key") @db.Uuid
+
+  @@unique([creatorId, clientKey])
+  @@index([projectId, deletedAt])
+  @@index([columnId, position])
+  @@index([dueDate])
+  @@index([deadline])
+  @@map("tasks")
+}
+
+enum TaskPriority {
+  NONE
+  LOW
+  MEDIUM
+  HIGH
+
+  @@map("task_priority")
+}
+
+/// What a relation between two tasks means (A14), read from the first to the second.
+enum TaskRelationType {
+  /// The first task is a predecessor of the second: the second waits for it.
+  BLOCKS
+  /// The two belong together ("gehört zu"), the same from both sides.
+  RELATES
+  /// The first task is a duplicate of the second.
+  DUPLICATES
+
+  @@map("task_relation_type")
+}
+
+/// A relation between two tasks (A14), also across projects. At most one between two tasks,
+/// whatever its kind and direction: the API checks that under a lock, as it checks circles.
+model TaskRelation {
+  id         String           @id @default(uuid(7)) @db.Uuid
+  fromTaskId String           @map("from_task_id") @db.Uuid
+  fromTask   Task             @relation("TaskRelationFrom", fields: [fromTaskId], references: [id], onDelete: Cascade)
+  toTaskId   String           @map("to_task_id") @db.Uuid
+  toTask     Task             @relation("TaskRelationTo", fields: [toTaskId], references: [id], onDelete: Cascade)
+  type       TaskRelationType
+  /// Null once the account that made it is deleted (I6).
+  creatorId  String?          @map("creator_id") @db.Uuid
+  creator    User?            @relation(fields: [creatorId], references: [id], onDelete: SetNull)
+  createdAt  DateTime         @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  @@unique([fromTaskId, toTaskId])
+  @@index([toTaskId])
+  @@map("task_relations")
+}
+
+/// A person responsible for a task (A7). Only people with access to the project can be assigned.
+model TaskAssignee {
+  taskId String @map("task_id") @db.Uuid
+  userId String @map("user_id") @db.Uuid
+  task   Task   @relation(fields: [taskId], references: [id], onDelete: Cascade)
+  user   User   @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@id([taskId, userId])
+  @@index([userId])
+  @@map("task_assignees")
+}
+
+/// Somebody who watches a task (D7): told of its comments and of it being done or opened
+/// again, without being responsible.
+model TaskWatcher {
+  taskId    String   @map("task_id") @db.Uuid
+  userId    String   @map("user_id") @db.Uuid
+  task      Task     @relation(fields: [taskId], references: [id], onDelete: Cascade)
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  @@id([taskId, userId])
+  @@index([userId])
+  @@map("task_watchers")
+}
+
+/// The kinds of own fields (A15).
+enum FieldKind {
+  TEXT
+  NUMBER
+  CHOICE
+  DATE
+}
+
+/// An own field of a project (A15): every task of the project can have a value. The kind
+/// stays; a choice keeps its values as JSON, `[{ id, name }]`, in their order.
+model ProjectField {
+  id        String           @id @default(uuid(7)) @db.Uuid
+  projectId String           @map("project_id") @db.Uuid
+  project   Project          @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  name      String           @db.VarChar(60)
+  kind      FieldKind
+  position  Int
+  options   Json             @default("[]")
+  createdAt DateTime         @default(now()) @map("created_at") @db.Timestamptz(3)
+  values    TaskFieldValue[]
+
+  @@index([projectId, position])
+  @@map("project_fields")
+}
+
+/// A button of a project (E4, spec 4.20): one to five steps that run on one of its
+/// tasks with one click. At most ten per project; the API keeps that rule.
+model ProjectButton {
+  id        String   @id @default(uuid(7)) @db.Uuid
+  projectId String   @map("project_id") @db.Uuid
+  project   Project  @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  name      String   @db.VarChar(40)
+  /// The steps: an array of automationActionSchema (packages/shared/src/automation.ts).
+  steps     Json
+  position  Int
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  @@index([projectId, position])
+  @@map("project_buttons")
+}
+
+/// A rule of a project (E3, spec 4.20): when a task of the project changes in a certain
+/// way, up to three actions follow, as the person who made the change.
+model ProjectRule {
+  id            String         @id @default(uuid(7)) @db.Uuid
+  projectId     String         @map("project_id") @db.Uuid
+  project       Project        @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  name          String         @db.VarChar(60)
+  /// What sets it off: ruleTriggerSchema (packages/shared/src/automation.ts).
+  trigger       Json
+  /// What follows: an array of automationActionSchema.
+  actions       Json
+  enabled       Boolean        @default(true)
+  position      Int
+  /// Why the last run did not do everything: { kind, reason } (RuleLastError without `at`).
+  lastError     Json?          @map("last_error")
+  lastErrorAt   DateTime?      @map("last_error_at") @db.Timestamptz(3)
+  createdAt     DateTime       @default(now()) @map("created_at") @db.Timestamptz(3)
+  /// Who saved the rule last: a rule by time (E6) acts as this person.
+  savedById     String?        @map("saved_by_id") @db.Uuid
+  savedBy       User?          @relation(fields: [savedById], references: [id], onDelete: SetNull)
+  /// The last day, on the clocks of that person, a rule by time was looked at.
+  timeCheckedOn DateTime?      @map("time_checked_on") @db.Date
+  runs          RuleRun[]
+  occasions     RuleOccasion[]
+
+  @@index([projectId, position])
+  @@index([savedById])
+  @@map("project_rules")
+}
+
+/// A run of a rule that is due or was done (E3): written in the transaction of the change that
+/// sets the rule off, carried out by the job "rule-runs" as the person who made the change.
+/// One chain starts with a change by hand; a rule runs at most once per chain and task, and a
+/// chain ends after depth 3. Done runs are kept for a day: the brake counts them.
+model RuleRun {
+  id        String      @id @default(uuid(7)) @db.Uuid
+  ruleId    String      @map("rule_id") @db.Uuid
+  rule      ProjectRule @relation(fields: [ruleId], references: [id], onDelete: Cascade)
+  taskId    String      @map("task_id") @db.Uuid
+  task      Task        @relation(fields: [taskId], references: [id], onDelete: Cascade)
+  /// Whose change set the rule off; the rule acts as this person. Null once the account is gone.
+  actorId   String?     @map("actor_id") @db.Uuid
+  actor     User?       @relation(fields: [actorId], references: [id], onDelete: SetNull)
+  chain     String      @db.Uuid
+  /// 1 for a rule set off by hand, 2 and 3 for rules set off by another rule.
+  depth     Int         @db.SmallInt
+  createdAt DateTime    @default(now()) @map("created_at") @db.Timestamptz(3)
+  /// When the job took it; a run taken long ago and not done is taken again.
+  startedAt DateTime?   @map("started_at") @db.Timestamptz(3)
+  doneAt    DateTime?   @map("done_at") @db.Timestamptz(3)
+  /// Whether its actions were carried out (also in part); false when it was left out.
+  ran       Boolean     @default(false)
+
+  @@unique([chain, ruleId, taskId])
+  @@index([doneAt, createdAt])
+  @@index([taskId, doneAt])
+  @@index([ruleId])
+  @@index([actorId])
+  @@map("rule_runs")
+}
+
+/// An occasion a rule by time (E6) has run for at a task: a date, the last change or a week.
+/// It runs once per occasion, also after a restart.
+model RuleOccasion {
+  ruleId    String      @map("rule_id") @db.Uuid
+  rule      ProjectRule @relation(fields: [ruleId], references: [id], onDelete: Cascade)
+  taskId    String      @map("task_id") @db.Uuid
+  task      Task        @relation(fields: [taskId], references: [id], onDelete: Cascade)
+  occasion  String      @db.VarChar(60)
+  createdAt DateTime    @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  @@id([ruleId, taskId, occasion])
+  @@index([taskId])
+  @@map("rule_occasions")
+}
+
+/// The form of a project (E5, spec 4.20): an internal request form at /forms/:token.
+/// Anybody signed in fills it in, also without access to the project; each request becomes a
+/// task. At most one per project.
+model ProjectForm {
+  id             String        @id @default(uuid(7)) @db.Uuid
+  projectId      String        @unique @map("project_id") @db.Uuid
+  project        Project       @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  /// The secret part of the address; a new one makes the old address stop working.
+  token          String        @unique @db.VarChar(32)
+  enabled        Boolean       @default(false)
+  title          String        @db.VarChar(80)
+  intro          String        @default("") @db.VarChar(500)
+  askDescription Boolean       @default(true) @map("ask_description")
+  askDue         Boolean       @default(false) @map("ask_due")
+  /// Who gets every request; without access (or null) the owner of the project.
+  assigneeId     String?       @map("assignee_id") @db.Uuid
+  assignee       User?         @relation("FormAssignee", fields: [assigneeId], references: [id], onDelete: SetNull)
+  /// The column of new requests; when it is gone or the done column, the first open one.
+  columnId       String?       @map("column_id") @db.Uuid
+  column         Column?       @relation(fields: [columnId], references: [id], onDelete: SetNull)
+  /// Labels every request gets; deleted ones are left out.
+  labelIds       String[]      @default([]) @map("label_ids") @db.Uuid
+  /// Who saved the form last: rules set off by a request act as this person (E3).
+  setUpById      String?       @map("set_up_by_id") @db.Uuid
+  setUpBy        User?         @relation("FormSetUpBy", fields: [setUpById], references: [id], onDelete: SetNull)
+  createdAt      DateTime      @default(now()) @map("created_at") @db.Timestamptz(3)
+  requests       FormRequest[]
+
+  @@index([assigneeId])
+  @@index([columnId])
+  @@index([setUpById])
+  @@map("project_forms")
+}
+
+/// A request sent through a form (E5): for the limits per person and per form, and for the
+/// data of a person (I6).
+model FormRequest {
+  id        String      @id @default(uuid(7)) @db.Uuid
+  formId    String      @map("form_id") @db.Uuid
+  form      ProjectForm @relation(fields: [formId], references: [id], onDelete: Cascade)
+  userId    String      @map("user_id") @db.Uuid
+  user      User        @relation(fields: [userId], references: [id], onDelete: Cascade)
+  /// The task it became; null once the task is deleted for good.
+  taskId    String?     @map("task_id") @db.Uuid
+  task      Task?       @relation(fields: [taskId], references: [id], onDelete: SetNull)
+  createdAt DateTime    @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  @@index([formId, createdAt])
+  @@index([userId, createdAt])
+  @@index([taskId])
+  @@map("form_requests")
+}
+
+/// The value of an own field at a task (A15): exactly one of the columns, by the kind.
+model TaskFieldValue {
+  taskId   String       @map("task_id") @db.Uuid
+  task     Task         @relation(fields: [taskId], references: [id], onDelete: Cascade)
+  fieldId  String       @map("field_id") @db.Uuid
+  field    ProjectField @relation(fields: [fieldId], references: [id], onDelete: Cascade)
+  text     String?      @db.VarChar(500)
+  number   Decimal?     @db.Decimal(14, 4)
+  date     DateTime?    @db.Date
+  optionId String?      @map("option_id") @db.Uuid
+
+  @@id([taskId, fieldId])
+  @@index([fieldId])
+  @@map("task_field_values")
+}
+
+/// Time spent on a task (A16): one entry per person and day each. An entry is not changed;
+/// it is deleted and made anew. It stays when its account is deleted, without a name.
+model TimeEntry {
+  id        String   @id @default(uuid(7)) @db.Uuid
+  taskId    String   @map("task_id") @db.Uuid
+  task      Task     @relation(fields: [taskId], references: [id], onDelete: Cascade)
+  userId    String?  @map("user_id") @db.Uuid
+  user      User?    @relation(fields: [userId], references: [id], onDelete: SetNull)
+  day       DateTime @db.Date
+  minutes   Int      @db.SmallInt
+  note      String?  @db.VarChar(200)
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  @@index([taskId, day])
+  @@index([userId])
+  @@map("time_entries")
+}
+
+/// Item of a task's checklist (A8).
+model Subtask {
+  id        String   @id @default(uuid(7)) @db.Uuid
+  taskId    String   @map("task_id") @db.Uuid
+  task      Task     @relation(fields: [taskId], references: [id], onDelete: Cascade)
+  title     String
+  done      Boolean  @default(false)
+  /// Order within the task, starting at 0.
+  position  Int
+  /// What the item takes, in minutes; voluntary (K11).
+  minutes   Int?
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  @@index([taskId, position])
+  @@map("subtasks")
+}
+
+/// Coloured keyword (A9). Labels are global: the same list for all projects.
+model Label {
+  id        String      @id @default(uuid(7)) @db.Uuid
+  /// Unique without regard to case: index labels_name_lower_key on lower(name), see the migration.
+  name      String
+  /// One of the label colours of the design tokens (blau, gruen, bernstein, rot, violett).
+  color     String
+  createdAt DateTime    @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt DateTime    @updatedAt @map("updated_at") @db.Timestamptz(3)
+  tasks     TaskLabel[]
+
+  @@map("labels")
+}
+
+model TaskLabel {
+  taskId  String @map("task_id") @db.Uuid
+  labelId String @map("label_id") @db.Uuid
+  task    Task   @relation(fields: [taskId], references: [id], onDelete: Cascade)
+  label   Label  @relation(fields: [labelId], references: [id], onDelete: Cascade)
+
+  @@id([taskId, labelId])
+  @@index([labelId])
+  @@map("task_labels")
+}
+
+enum AttachmentKind {
+  FILE
+  LINK
+}
+
+/// File or link on a task (A10). The bytes of a file live in the attachments folder
+/// (ATTACHMENTS_DIR) under storageKey; the database row is what grants access to them.
+model Attachment {
+  id          String         @id @default(uuid(7)) @db.Uuid
+  taskId      String         @map("task_id") @db.Uuid
+  task        Task           @relation(fields: [taskId], references: [id], onDelete: Cascade)
+  kind        AttachmentKind
+  /// File name, or the title of a link.
+  name        String
+  /// Links only.
+  url         String?
+  /// Files only: random name of the file in the attachments folder, never the name from the user.
+  storageKey  String?        @unique @map("storage_key")
+  /// Files only: derived from the extension by the server.
+  contentType String?        @map("content_type")
+  /// Files only: bytes.
+  size        Int?
+  /// Null once the account that made it is deleted (I6).
+  creatorId   String?        @map("creator_id") @db.Uuid
+  creator     User?          @relation(fields: [creatorId], references: [id], onDelete: SetNull)
+  createdAt   DateTime       @default(now()) @map("created_at") @db.Timestamptz(3)
+  /// The cover picture of its task (C15): at most one per task (index
+  /// attachments_one_cover_per_task), always a file with a small copy.
+  isCover     Boolean        @default(false) @map("is_cover")
+  /// The small copy of a cover (at most 640 px and 256 kB): its random name in the attachments
+  /// folder. Only a cover has one (CHECK attachments_cover_complete).
+  coverKey    String?        @unique @map("cover_key")
+  /// The type of the small copy, from its bytes: image/webp, image/jpeg or image/png.
+  coverType   String?        @map("cover_type")
+
+  @@index([taskId, createdAt])
+  @@map("attachments")
+}
+
+/// Comment on a task (A11): plain text, people are named with "@Name".
+model Comment {
+  id        String           @id @default(uuid(7)) @db.Uuid
+  taskId    String           @map("task_id") @db.Uuid
+  task      Task             @relation(fields: [taskId], references: [id], onDelete: Cascade)
+  /// Null once the account that wrote it is deleted (I6): the comment stays.
+  authorId  String?          @map("author_id") @db.Uuid
+  author    User?            @relation(fields: [authorId], references: [id], onDelete: SetNull)
+  body      String
+  mentions  CommentMention[]
+  createdAt DateTime         @default(now()) @map("created_at") @db.Timestamptz(3)
+  /// Set when the author changed the text later.
+  editedAt  DateTime?        @map("edited_at") @db.Timestamptz(3)
+
+  @@index([taskId, createdAt])
+  @@map("comments")
+}
+
+/// A person named in a comment. Later the source of the notification "Erwähnung" (D3).
+/// A page of text of a project or list (C19). Search indexes on title and body as for tasks
+/// (see the migration).
+model Note {
+  id          String     @id @default(uuid(7)) @db.Uuid
+  projectId   String     @map("project_id") @db.Uuid
+  project     Project    @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  title       String
+  /// Markdown.
+  body        String     @default("")
+  /// Counts every change of title or body; a change names the one it started from.
+  version     Int        @default(1)
+  createdById String?    @map("created_by_id") @db.Uuid
+  createdBy   User?      @relation("NoteCreatedBy", fields: [createdById], references: [id], onDelete: SetNull)
+  updatedById String?    @map("updated_by_id") @db.Uuid
+  updatedBy   User?      @relation("NoteUpdatedBy", fields: [updatedById], references: [id], onDelete: SetNull)
+  createdAt   DateTime   @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt   DateTime   @default(now()) @map("updated_at") @db.Timestamptz(3)
+  /// Set while the note lies in the trash.
+  deletedAt   DateTime?  @map("deleted_at") @db.Timestamptz(3)
+  tasks       NoteTask[]
+
+  @@index([projectId, deletedAt])
+  @@map("notes")
+}
+
+model NoteTask {
+  noteId    String   @map("note_id") @db.Uuid
+  note      Note     @relation(fields: [noteId], references: [id], onDelete: Cascade)
+  taskId    String   @map("task_id") @db.Uuid
+  task      Task     @relation(fields: [taskId], references: [id], onDelete: Cascade)
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  @@id([noteId, taskId])
+  @@index([taskId])
+  @@map("note_tasks")
+}
+
+enum ApprovalState {
+  PENDING
+  GRANTED
+  REFUSED
+  WITHDRAWN
+
+  @@map("approval_state")
+}
+
+/// One person asks another for a clear yes or no about a task (D13). At most one is open per
+/// task (index approvals_one_open_per_task); a closed one never changes.
+model Approval {
+  id        String        @id @default(uuid(7)) @db.Uuid
+  taskId    String        @map("task_id") @db.Uuid
+  task      Task          @relation(fields: [taskId], references: [id], onDelete: Cascade)
+  /// Null once the account is deleted (I6).
+  askedById String?       @map("asked_by_id") @db.Uuid
+  askedBy   User?         @relation("ApprovalAskedBy", fields: [askedById], references: [id], onDelete: SetNull)
+  deciderId String?       @map("decider_id") @db.Uuid
+  decider   User?         @relation("ApprovalDecider", fields: [deciderId], references: [id], onDelete: SetNull)
+  state     ApprovalState @default(PENDING)
+  question  String        @default("")
+  /// Never empty for REFUSED (CHECK approvals_refused_has_reason).
+  remark    String        @default("")
+  createdAt DateTime      @default(now()) @map("created_at") @db.Timestamptz(3)
+  closedAt  DateTime?     @map("closed_at") @db.Timestamptz(3)
+
+  @@index([taskId, createdAt])
+  @@index([deciderId, state])
+  @@map("approvals")
+}
+
+model CommentMention {
+  commentId String  @map("comment_id") @db.Uuid
+  comment   Comment @relation(fields: [commentId], references: [id], onDelete: Cascade)
+  userId    String  @map("user_id") @db.Uuid
+  user      User    @relation(fields: [userId], references: [id], onDelete: Cascade)
+  /// The name as written in the comment; it stays when the person is renamed.
+  name      String
+
+  @@id([commentId, userId])
+  @@index([userId])
+  @@map("comment_mentions")
+}
+
+enum ReminderKind {
+  ABSOLUTE
+  RELATIVE
+}
+
+enum ReminderStatus {
+  PENDING
+  SENT
+  EXPIRED
+}
+
+/// Reminder of one user on a task (A4, spec 4.2). Several per task and user.
+model Reminder {
+  id            String         @id @default(uuid(7)) @db.Uuid
+  taskId        String         @map("task_id") @db.Uuid
+  task          Task           @relation(fields: [taskId], references: [id], onDelete: Cascade)
+  /// The reminder belongs to this user; nobody else sees it.
+  userId        String         @map("user_id") @db.Uuid
+  user          User           @relation(fields: [userId], references: [id], onDelete: Cascade)
+  kind          ReminderKind
+  /// RELATIVE only: minutes before the task is due.
+  offsetMinutes Int?           @map("offset_minutes")
+  /// When to remind. RELATIVE: follows the due date of the task; null while there is none.
+  remindAt      DateTime?      @map("remind_at") @db.Timestamptz(3)
+  status        ReminderStatus @default(PENDING)
+  /// When the reminder was sent or expired.
+  handledAt     DateTime?      @map("handled_at") @db.Timestamptz(3)
+  createdAt     DateTime       @default(now()) @map("created_at") @db.Timestamptz(3)
+  notifications Notification[]
+
+  @@index([status, remindAt])
+  @@index([taskId, userId])
+  @@map("reminders")
+}
+
+/// The events a user is told about (D3, spec 7).
+enum NotificationType {
+  REMINDER
+  ASSIGNED
+  MENTIONED
+  COMMENT
+  TASK_DONE
+  TASK_REOPENED
+  DUE_TODAY
+  OVERDUE
+  DEADLINE
+  PROJECT_ADDED
+  /// Approvals (D13): the request to who decides, the answer to who asked.
+  APPROVAL_ASKED
+  APPROVAL_GRANTED
+  APPROVAL_REFUSED
+  AI_BUDGET_WARNING
+  AI_BUDGET_REACHED
+  /// For admins: there is no fresh backup of the server (I11). The title says when the
+  /// last good one was ("2026-12-21T02:15:09Z"), or "never".
+  BACKUP_PROBLEM
+  /// A new task in a project; told only to the Teams channel of the project (D10).
+  TASK_CREATED
+}
+
+/// How a user gets their e-mails (D4): each one at once, or all of a day in one mail at 07:00.
+enum EmailMode {
+  INSTANT
+  DAILY
+
+  @@map("email_mode")
+}
+
+/// The personal channels beside the app that carry a notification out (D4, D5).
+enum DeliveryChannel {
+  EMAIL
+  PUSH
+
+  @@map("delivery_channel")
+}
+
+/// Where a delivery stands: waiting to be sent, waiting for the daily mail, sent, left out
+/// (the check before sending found a reason not to), or given up after the last attempt.
+enum DeliveryState {
+  PENDING
+  DIGEST
+  SENT
+  SKIPPED
+  FAILED
+
+  @@map("delivery_state")
+}
+
+/// Event for one user, read or unread (spec 3 and 7), shown at the bell (D3).
+model Notification {
+  id         String                 @id @default(uuid(7)) @db.Uuid
+  userId     String                 @map("user_id") @db.Uuid
+  user       User                   @relation("NotificationUser", fields: [userId], references: [id], onDelete: Cascade)
+  type       NotificationType
+  /// The task the event is about. The notification goes with the task when it is deleted for good.
+  taskId     String?                @map("task_id") @db.Uuid
+  task       Task?                  @relation(fields: [taskId], references: [id], onDelete: Cascade)
+  /// The project the event is about, for an event that is about no task (PROJECT_ADDED).
+  projectId  String?                @map("project_id") @db.Uuid
+  project    Project?               @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  /// Who caused the event; null when nobody did (a due date, a reminder).
+  actorId    String?                @map("actor_id") @db.Uuid
+  actor      User?                  @relation("NotificationActor", fields: [actorId], references: [id], onDelete: SetNull)
+  /// Title of the task, or name of the project, at the time of the event.
+  title      String
+  /// The reminder that caused it. Unique: one reminder never produces two notifications.
+  reminderId String?                @unique @map("reminder_id") @db.Uuid
+  reminder   Reminder?              @relation(fields: [reminderId], references: [id], onDelete: SetNull)
+  /// Set for events found by a check that runs again and again (due today, overdue): the
+  /// same event for the same user and task is stored once. Example: "due:<task>:<user>:2026-11-27".
+  dedupeKey  String?                @unique @map("dedupe_key")
+  readAt     DateTime?              @map("read_at") @db.Timestamptz(3)
+  /// Whether it is shown at the bell. False when the user switched the app off for this kind
+  /// but wants it by e-mail or push: it is stored for those channels only.
+  showInApp  Boolean                @default(true) @map("show_in_app")
+  createdAt  DateTime               @default(now()) @map("created_at") @db.Timestamptz(3)
+  deliveries NotificationDelivery[]
+
+  @@index([userId, createdAt])
+  @@map("notifications")
+}
+
+/// One way out for a notification beside the app (D4, D5): stored in the same transaction as
+/// the notification, then sent by a job that may run twice without harm. No content is kept
+/// here; the job reads the notification and checks it again before sending.
+model NotificationDelivery {
+  id             String          @id @default(uuid(7)) @db.Uuid
+  notificationId String          @map("notification_id") @db.Uuid
+  notification   Notification    @relation(fields: [notificationId], references: [id], onDelete: Cascade)
+  channel        DeliveryChannel
+  state          DeliveryState   @default(PENDING)
+  attempts       Int             @default(0)
+  nextAttemptAt  DateTime        @default(now()) @map("next_attempt_at") @db.Timestamptz(3)
+  sentAt         DateTime?       @map("sent_at") @db.Timestamptz(3)
+  /// A short reason of the last failure, without content and without secrets.
+  lastError      String?         @map("last_error") @db.VarChar(200)
+  createdAt      DateTime        @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  @@unique([notificationId, channel])
+  @@index([state, nextAttemptAt])
+  @@map("notification_deliveries")
+}
+
+/// The switches of one user for one kind of event, one per channel (spec 7 and 8).
+/// No row means: the defaults of the channels (CHANNEL_DEFAULTS in packages/shared). They are
+/// read in one place only: notifications/notification-prefs.ts.
+model NotificationSetting {
+  userId String           @map("user_id") @db.Uuid
+  user   User             @relation(fields: [userId], references: [id], onDelete: Cascade)
+  type   NotificationType
+  /// Whether the event is shown in the app, at the bell.
+  inApp  Boolean          @default(true) @map("in_app")
+  /// Whether it goes out by e-mail (D4).
+  email  Boolean          @default(false)
+  /// Whether it goes to the user's devices as a push message (D5).
+  push   Boolean          @default(true)
+  /// Whether it goes to the Teams channel of the projects the user owns (D10).
+  teams  Boolean          @default(true)
+
+  @@id([userId, type])
+  @@map("notification_settings")
+}
+
+/// One line of a user's "Mein Tag" (B1, spec 4.3): a reference to a task on one
+/// calendar day. A task gets on the list only by being added. A new day starts empty; the
+/// lines of earlier days stay, as the source of the suggestion "was on the last list".
+model MyDayEntry {
+  id          String   @id @default(uuid(7)) @db.Uuid
+  userId      String   @map("user_id") @db.Uuid
+  user        User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  /// The calendar day on the clocks of the user.
+  day         DateTime @db.Date
+  taskId      String   @map("task_id") @db.Uuid
+  task        Task     @relation(fields: [taskId], references: [id], onDelete: Cascade)
+  /// Order within the day, set by hand.
+  position    Int
+  /// The schedule (B14): minutes after midnight and the length; both or neither.
+  startMinute Int?     @map("start_minute")
+  minutes     Int?
+  createdAt   DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  @@unique([userId, day, taskId])
+  @@index([userId, day, position])
+  @@map("my_day_entries")
+}
+
+/// A folder groups projects and lists in the sidebar of one user (B5). It is personal: nobody
+/// else sees it, and two people can keep the same project in different folders.
+model Folder {
+  id        String       @id @default(uuid(7)) @db.Uuid
+  userId    String       @map("user_id") @db.Uuid
+  user      User         @relation(fields: [userId], references: [id], onDelete: Cascade)
+  name      String
+  /// Order in the sidebar, set by hand.
+  position  Int
+  /// Shown closed in the sidebar.
+  collapsed Boolean      @default(false)
+  createdAt DateTime     @default(now()) @map("created_at") @db.Timestamptz(3)
+  items     FolderItem[]
+
+  /// Lets an item point to "this folder of this user", so that it can never lie in somebody
+  /// else's folder.
+  @@unique([id, userId])
+  @@index([userId, position])
+  @@map("folders")
+}
+
+/// Where one user keeps one project or list: in at most one folder, and only in an own one.
+model FolderItem {
+  userId    String  @map("user_id") @db.Uuid
+  projectId String  @map("project_id") @db.Uuid
+  project   Project @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  folderId  String  @map("folder_id") @db.Uuid
+  folder    Folder  @relation(fields: [folderId, userId], references: [id, userId], onDelete: Cascade)
+
+  @@id([userId, projectId])
+  @@index([folderId])
+  @@map("folder_items")
+}
+
+/// A filter one user saved under a name (B7): the parts of the filter of a project, for one
+/// project or for all projects the user can see. Nobody else sees it.
+model SavedFilter {
+  id        String   @id @default(uuid(7)) @db.Uuid
+  userId    String   @map("user_id") @db.Uuid
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  /// Unique per user whatever the letter case: an index over lower(name) in the migration.
+  name      String
+  /// The project the filter belongs to; null means all projects the user can see.
+  projectId String?  @map("project_id") @db.Uuid
+  project   Project? @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  /// The parts of the filter, as taskFilterSchema in packages/shared describes them.
+  filter    Json
+  /// One of GROUPINGS in packages/shared.
+  grouping  String   @default("column")
+  /// One of PROJECT_VIEWS in packages/shared; null for the usual look of the project.
+  view      String?
+  /// Shown under "Favoriten" in the sidebar (G6).
+  pinned    Boolean  @default(false)
+  /// Order among the user's filters, set by hand.
+  position  Int
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  @@index([userId, position])
+  @@index([projectId])
+  @@map("saved_filters")
+}
+
+/// What happened to a task (A12); the kinds are TASK_EVENT_KINDS in packages/shared.
+enum TaskEventKind {
+  CREATED
+  CHANGED
+  PLACED
+  MOVED
+  DONE
+  REOPENED
+  ARCHIVED
+  UNARCHIVED
+  TRASHED
+  RESTORED
+  SUBTASK_ADDED
+  SUBTASK_CHANGED
+  SUBTASK_REMOVED
+  COMMENT_ADDED
+  COMMENT_REMOVED
+  ATTACHMENT_ADDED
+  ATTACHMENT_REMOVED
+  RELATION_ADDED
+  RELATION_REMOVED
+  MERGED
+  HANDED_OVER
+  NEXT_IN_SERIES
+  APPROVAL_ASKED
+  APPROVAL_GRANTED
+  APPROVAL_REFUSED
+  APPROVAL_WITHDRAWN
+
+  @@map("task_event_kind")
+}
+
+/// One entry of the history of a task (A12): who, when, what, and the value before and after
+/// as a short JSON value. A description or a comment is only "changed", never its text.
+model TaskEvent {
+  id        String        @id @default(uuid(7)) @db.Uuid
+  taskId    String        @map("task_id") @db.Uuid
+  task      Task          @relation(fields: [taskId], references: [id], onDelete: Cascade)
+  /// The project the task lay in at the time; a reader who does not see it gets no name.
+  projectId String        @map("project_id") @db.Uuid
+  /// Null for the system or an account deleted since.
+  actorId   String?       @map("actor_id") @db.Uuid
+  actor     User?         @relation(fields: [actorId], references: [id], onDelete: SetNull)
+  createdAt DateTime      @default(now()) @map("created_at") @db.Timestamptz(3)
+  /// The last change folded into this entry (same field, same person, five minutes).
+  updatedAt DateTime      @default(now()) @map("updated_at") @db.Timestamptz(3)
+  kind      TaskEventKind
+  /// For CHANGED: one of TASK_EVENT_FIELDS in packages/shared.
+  field     String?
+  before    Json?
+  after     Json?
+  /// The change of many tasks at once (G4) this entry belongs to.
+  batchId   String?       @map("batch_id") @db.Uuid
+  /// Made by a button, a rule or the form (E3, E4, E5): `{ kind, name, projectId }`, the name
+  /// as it was then and the project it belongs to.
+  via       Json?
+
+  @@index([taskId, updatedAt])
+  @@index([actorId, createdAt])
+  @@map("task_events")
+}
+
+/// Who sees a template (E1, E2): its owner only, or every user.
+enum TemplateVisibility {
+  PRIVATE
+  TEAM
+
+  @@map("template_visibility")
+}
+
+/// A task kept as a pattern (E1): title, description, priority, labels, checklist and the due
+/// and start day relative to the day it is used. Made from a task its owner could read.
+model TaskTemplate {
+  id         String             @id @default(uuid(7)) @db.Uuid
+  ownerId    String             @map("owner_id") @db.Uuid
+  owner      User               @relation(fields: [ownerId], references: [id], onDelete: Cascade)
+  /// Unique per owner whatever the letter case: an index over lower(name) in the migration.
+  name       String
+  visibility TemplateVisibility @default(PRIVATE)
+  /// As taskTemplateContentSchema in packages/shared describes it.
+  content    Json
+  createdAt  DateTime           @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt  DateTime           @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  @@index([ownerId])
+  @@index([visibility])
+  @@map("task_templates")
+}
+
+/// A project or list kept as a pattern (E2): kind, columns, customer, tasks in their columns,
+/// milestones and dependencies, with days relative to the start date chosen when it is used.
+model ProjectTemplate {
+  id         String             @id @default(uuid(7)) @db.Uuid
+  ownerId    String             @map("owner_id") @db.Uuid
+  owner      User               @relation(fields: [ownerId], references: [id], onDelete: Cascade)
+  /// Unique per owner whatever the letter case: an index over lower(name) in the migration.
+  name       String
+  visibility TemplateVisibility @default(PRIVATE)
+  /// As projectTemplateContentSchema in packages/shared describes it.
+  content    Json
+  createdAt  DateTime           @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt  DateTime           @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  @@index([ownerId])
+  @@index([visibility])
+  @@map("project_templates")
+}
+
+/// A project or list one user pinned to the sidebar (G6).
+model Favorite {
+  userId    String   @map("user_id") @db.Uuid
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  projectId String   @map("project_id") @db.Uuid
+  project   Project  @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  /// Order in the group "Favoriten": the order of pinning.
+  position  Int
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  @@id([userId, projectId])
+  @@index([userId, position])
+  @@index([projectId])
+  @@map("favorites")
+}
+
+/// The AI functions (spec 6.3): K1 work out a task, K2 draft a project, K3 sum up a
+/// task, K4 plan the day.
+enum AiFunction {
+  ELABORATE
+  PROJECT
+  SUMMARY
+  DAY_PLAN
+  SHRED
+  RISK
+  TASKS_TEXT
+  TASKS_IMAGE
+  MERGE
+  HANDOVER
+  PROJECT_EXTEND
+  PROJECT_STATUS
+  /// "Verbindung prüfen" (I12): no function of a user, but it costs and is counted.
+  CHECK
+
+  @@map("ai_function")
+}
+
+/// How an AI call ended: with a usable answer, stopped by the user, with an answer that did not
+/// fit the schema, declined by the model, after the time limit, or with another error.
+enum AiOutcome {
+  OK
+  CANCELLED
+  INVALID
+  REFUSED
+  TIMEOUT
+  ERROR
+
+  @@map("ai_outcome")
+}
+
+/// One call of the AI (K7): who, when, which function and model, tokens and cost. Never the
+/// content. Budget and daily limit are sums over these rows.
+model AiCall {
+  id           String     @id @default(uuid(7)) @db.Uuid
+  /// Kept when the account is deleted: the cost stays in the month.
+  userId       String?    @map("user_id") @db.Uuid
+  user         User?      @relation(fields: [userId], references: [id], onDelete: SetNull)
+  function     AiFunction
+  model        String
+  inputTokens  Int        @map("input_tokens")
+  outputTokens Int        @map("output_tokens")
+  /// How often the call searched the web (K10); its price is part of the cost.
+  webSearches  Int        @default(0) @map("web_searches")
+  /// Tokens and web searches times their prices at the time of the call, in US dollars.
+  costUsd      Decimal    @map("cost_usd") @db.Decimal(12, 6)
+  outcome      AiOutcome
+  projectId    String?    @map("project_id") @db.Uuid
+  project      Project?   @relation(fields: [projectId], references: [id], onDelete: SetNull)
+  createdAt    DateTime   @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  @@index([createdAt])
+  @@index([userId, createdAt])
+  @@map("ai_calls")
+}
+
+/// One report for the Teams channel of a project (D10): a new task, a task done, or a task
+/// overdue. Stored with the change it reports; sent by the job of the deliveries, which puts
+/// the reports of one project into one card.
+model TeamsMessage {
+  id            String           @id @default(uuid(7)) @db.Uuid
+  projectId     String           @map("project_id") @db.Uuid
+  project       Project          @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  taskId        String           @map("task_id") @db.Uuid
+  task          Task             @relation(fields: [taskId], references: [id], onDelete: Cascade)
+  type          NotificationType
+  /// Who caused it; null for "overdue".
+  actorId       String?          @map("actor_id") @db.Uuid
+  actor         User?            @relation(fields: [actorId], references: [id], onDelete: SetNull)
+  /// "OVERDUE:<task>:<due>": the same report is stored once.
+  dedupeKey     String?          @unique @map("dedupe_key")
+  state         DeliveryState    @default(PENDING)
+  attempts      Int              @default(0)
+  nextAttemptAt DateTime         @default(now()) @map("next_attempt_at") @db.Timestamptz(3)
+  sentAt        DateTime?        @map("sent_at") @db.Timestamptz(3)
+  lastError     String?          @map("last_error") @db.VarChar(200)
+  createdAt     DateTime         @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  @@index([state, nextAttemptAt])
+  @@index([projectId])
+  @@map("teams_messages")
+}
+
+/// What the audit log records (I5); the same list as AUDIT_EVENT_KINDS in packages/shared.
+enum AuditEventKind {
+  LOGIN_SUCCEEDED
+  LOGIN_FAILED
+  ACCOUNT_LOCKED
+  RECOVERY_CODE_USED
+  LOGOUT
+  SESSION_REVOKED
+  PASSWORD_CHANGED
+  TWO_FACTOR_ENABLED
+  TWO_FACTOR_DISABLED
+  RECOVERY_CODES_RENEWED
+  PASSWORD_RESET
+  TWO_FACTOR_RESET
+  TWO_FACTOR_POLICY
+  USER_CREATED
+  USER_CHANGED
+  USER_BLOCKED
+  USER_UNBLOCKED
+  TEAM_CREATED
+  TEAM_CHANGED
+  TEAM_DELETED
+  PROJECT_SHARES
+  PROJECT_VISIBILITY
+  PROJECT_OWNER
+  PROJECT_ARCHIVED
+  PROJECT_UNARCHIVED
+  PROJECT_TRASHED
+  PROJECT_RESTORED
+  PROJECT_PURGED
+  PROJECT_AI
+  TEAMS_CHANNEL
+  TASK_PURGED
+  LABEL_DELETED
+  AI_SETTINGS
+  AI_KEY_SET
+  AI_KEY_REMOVED
+  SYSTEM_SETTINGS
+  CONNECTION_CHECKED
+  EXPORT_DOWNLOADED
+  API_TOKEN_CREATED
+  API_TOKEN_REVOKED
+  API_TOKEN_REFUSED
+  CALENDAR_FEED_CREATED
+  CALENDAR_FEED_DELETED
+  WEBHOOK_SETTINGS
+  WEBHOOK_CREATED
+  WEBHOOK_CHANGED
+  WEBHOOK_DELETED
+  WEBHOOK_DISABLED
+  IMPORTED
+  DATA_EXPORTED
+  USER_DELETED
+  MICROSOFT_LINKED
+  MICROSOFT_UNLINKED
+  PASSKEY_ADDED
+  PASSKEY_DELETED
+
+  @@map("audit_event_kind")
+}
+
+/// The audit log (I5): who did what and when, with ids and names of fields only, never
+/// titles, texts or secrets. Entries older than 365 days go.
+model AuditEvent {
+  id           String         @id @default(uuid(7)) @db.Uuid
+  createdAt    DateTime       @default(now()) @map("created_at") @db.Timestamptz(3)
+  kind         AuditEventKind
+  /// Who did it; null for the system, a command, or an account deleted since.
+  actorId      String?        @map("actor_id") @db.Uuid
+  actor        User?          @relation("AuditActor", fields: [actorId], references: [id], onDelete: SetNull)
+  /// Whom it was about; null when nobody in particular or an account deleted since.
+  targetUserId String?        @map("target_user_id") @db.Uuid
+  target       User?          @relation("AuditTarget", fields: [targetUserId], references: [id], onDelete: SetNull)
+  /// The project, without a foreign key: the entry outlives the project.
+  projectId    String?        @map("project_id") @db.Uuid
+  ip           String?        @db.VarChar(64)
+  userAgent    String?        @map("user_agent") @db.VarChar(300)
+  /// Field names and values of roles and switches; see AuditDetail in packages/shared.
+  details      Json?
+
+  @@index([createdAt])
+  @@index([targetUserId, createdAt])
+  @@index([actorId, createdAt])
+  @@map("audit_events")
+}
+
+/// A personal access token (F5): a script acts as its user. Only the hash of the secret is kept.
+model ApiToken {
+  id         String    @id @default(uuid(7)) @db.Uuid
+  userId     String    @map("user_id") @db.Uuid
+  user       User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  name       String    @db.VarChar(60)
+  /// SHA-256 of the secret, hex.
+  tokenHash  String    @unique @map("token_hash")
+  /// The last four characters, to tell tokens apart.
+  hint       String    @db.VarChar(4)
+  readOnly   Boolean   @map("read_only")
+  createdAt  DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
+  lastUsedAt DateTime? @map("last_used_at") @db.Timestamptz(3)
+  expiresAt  DateTime  @map("expires_at") @db.Timestamptz(3)
+
+  @@index([userId])
+  @@map("api_tokens")
+}
+
+/// What a calendar subscription shows (F4).
+enum CalendarFeedScope {
+  /// Open tasks with a due date in every project the user sees.
+  VISIBLE
+  /// Only those assigned to the user.
+  ASSIGNED
+}
+
+/// A calendar subscription (F4): one per user, at a secret address. A new address replaces it.
+model CalendarFeed {
+  id            String            @id @default(uuid(7)) @db.Uuid
+  userId        String            @unique @map("user_id") @db.Uuid
+  user          User              @relation(fields: [userId], references: [id], onDelete: Cascade)
+  /// SHA-256 of the secret part of the address, hex.
+  secretHash    String            @unique @map("secret_hash")
+  scope         CalendarFeedScope
+  createdAt     DateTime          @default(now()) @map("created_at") @db.Timestamptz(3)
+  lastFetchedAt DateTime?         @map("last_fetched_at") @db.Timestamptz(3)
+
+  @@map("calendar_feeds")
+}
+
+/// A calendar of another program in "Mein Tag" (F8). Only its owner sees it.
+model ExternalCalendar {
+  id          String    @id @default(uuid(7)) @db.Uuid
+  userId      String    @map("user_id") @db.Uuid
+  user        User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  name        String
+  /// The address, sealed with APP_SECRET; it is a secret of the other program.
+  urlSealed   String    @map("url_sealed")
+  host        String
+  /// The appointments of the next days as they were read last.
+  events      Json      @default("[]")
+  attemptedAt DateTime  @map("attempted_at") @db.Timestamptz(3)
+  fetchedAt   DateTime? @map("fetched_at") @db.Timestamptz(3)
+  /// Why the last reading failed, or null.
+  problem     String?
+  createdAt   DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  @@index([userId])
+  @@map("external_calendars")
+}
+
+/// Where a delivery of a webhook event stands (F5).
+enum WebhookDeliveryState {
+  /// Waiting for its first or next try.
+  PENDING
+  /// The receiver answered with 2xx.
+  SENT
+  /// Given up: five tries, or a failure that trying again cannot help.
+  FAILED
+  /// Not sent: the owner is blocked, sees the task no more, or the webhook was switched off.
+  DROPPED
+}
+
+/// A webhook (F5): events of one project, or of all projects its owner sees, go to an address.
+model Webhook {
+  id            String            @id @default(uuid(7)) @db.Uuid
+  ownerId       String            @map("owner_id") @db.Uuid
+  owner         User              @relation(fields: [ownerId], references: [id], onDelete: Cascade)
+  /// One project, or null for all projects the owner sees.
+  projectId     String?           @map("project_id") @db.Uuid
+  project       Project?          @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  /// The address, sealed with APP_SECRET.
+  urlSealed     String            @map("url_sealed")
+  /// The host of the address and its last four characters, to tell webhooks apart.
+  host          String            @db.VarChar(253)
+  hint          String            @db.VarChar(4)
+  /// The secret of the signature, sealed with APP_SECRET.
+  secretSealed  String            @map("secret_sealed")
+  /// The kinds of events, as in WEBHOOK_EVENTS.
+  events        String[]
+  active        Boolean           @default(true)
+  /// Failures in a row since the last delivery that went through.
+  failures      Int               @default(0)
+  /// When it switched itself off after too many failures.
+  disabledAt    DateTime?         @map("disabled_at") @db.Timestamptz(3)
+  lastSuccessAt DateTime?         @map("last_success_at") @db.Timestamptz(3)
+  lastError     String?           @map("last_error") @db.VarChar(200)
+  createdAt     DateTime          @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt     DateTime          @updatedAt @map("updated_at") @db.Timestamptz(3)
+  deliveries    WebhookDelivery[]
+
+  @@index([ownerId])
+  @@index([projectId])
+  @@map("webhooks")
+}
+
+/// One event for one webhook, with its tries.
+model WebhookDelivery {
+  id         String               @id @default(uuid(7)) @db.Uuid
+  webhookId  String               @map("webhook_id") @db.Uuid
+  webhook    Webhook              @relation(fields: [webhookId], references: [id], onDelete: Cascade)
+  /// The kind of event, or "ping" for a test.
+  event      String               @db.VarChar(40)
+  /// No foreign keys: a delivery stays when its task or project goes.
+  taskId     String?              @map("task_id") @db.Uuid
+  projectId  String?              @map("project_id") @db.Uuid
+  actorId    String?              @map("actor_id") @db.Uuid
+  occurredAt DateTime             @map("occurred_at") @db.Timestamptz(3)
+  state      WebhookDeliveryState @default(PENDING)
+  attempts   Int                  @default(0)
+  nextAt     DateTime             @map("next_at") @db.Timestamptz(3)
+  sentAt     DateTime?            @map("sent_at") @db.Timestamptz(3)
+  lastError  String?              @map("last_error") @db.VarChar(200)
+  createdAt  DateTime             @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  @@index([state, nextAt])
+  @@index([webhookId, createdAt])
+  @@map("webhook_deliveries")
+}
+
+/// A task in one more project than its own (A17, spec 4.19): its column and place on
+/// the board of that project. At most five per task; never in the task's own project or in an
+/// inbox. Goes with the task and with the project.
+model TaskPlacement {
+  taskId    String   @map("task_id") @db.Uuid
+  task      Task     @relation(fields: [taskId], references: [id], onDelete: Cascade)
+  projectId String   @map("project_id") @db.Uuid
+  project   Project  @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  columnId  String   @map("column_id") @db.Uuid
+  /// The column is one of that project: the database refuses anything else, as for tasks.
+  column    Column   @relation(fields: [columnId, projectId], references: [id, projectId], onDelete: Restrict)
+  /// Order within the column, among the tasks of the project and the other placements.
+  position  Int
+  /// Null once the account that added it is deleted (I6).
+  addedById String?  @map("added_by_id") @db.Uuid
+  addedBy   User?    @relation(fields: [addedById], references: [id], onDelete: SetNull)
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  @@id([taskId, projectId])
+  @@index([projectId, columnId, position])
+  @@map("task_placements")
+}

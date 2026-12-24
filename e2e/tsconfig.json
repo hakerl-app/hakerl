@@ -1,0 +1,9 @@
+{
+  "extends": "../tsconfig.base.json",
+  "compilerOptions": {
+    /* DOM: callbacks passed to page.evaluate() and addInitScript() run in the browser */
+    "lib": ["es2024", "dom"],
+    "types": ["node"]
+  },
+  "include": ["playwright.config.ts", "tests", "support"]
+}

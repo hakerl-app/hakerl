@@ -1,0 +1,85 @@
+name: Andere Browser
+
+# The browser tests in WebKit (Safari, iPhone) and Firefox. The CI runs them in Chromium.
+# Started on demand; the session starts it before it finishes a version:
+#   gh api -X POST repos/{owner}/{repo}/actions/workflows/browsers.yml/dispatches -f ref=main
+# With -f 'inputs[tests]=board.spec.ts search.spec.ts' only these files run.
+on:
+  workflow_dispatch:
+    inputs:
+      tests:
+        description: Testdateien, durch Leerzeichen getrennt. Leer heißt alle.
+        required: false
+        default: ""
+
+permissions:
+  contents: read
+
+concurrency:
+  group: browsers-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  tests:
+    name: ${{ matrix.browser }} ${{ matrix.shard }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 75
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { browser: webkit, shard: 1/2 }
+          - { browser: webkit, shard: 2/2 }
+          - { browser: firefox, shard: 1/1 }
+    services:
+      # Same image as the db service in docker-compose.yml.
+      postgres:
+        image: postgres:19-trixie
+        env:
+          POSTGRES_USER: hakerl
+          POSTGRES_PASSWORD: hakerl
+          POSTGRES_DB: hakerl_e2e
+          POSTGRES_INITDB_ARGS: --locale-provider=icu --icu-locale=de-AT
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready --username=hakerl --dbname=hakerl_e2e"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 12
+    steps:
+      - uses: actions/checkout@v7
+      - uses: pnpm/action-setup@v6
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 26
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm build
+      - name: Browser installieren
+        run: pnpm --filter @hakerl/e2e exec playwright install --with-deps "$BROWSER"
+        env:
+          BROWSER: ${{ matrix.browser }}
+      - name: Oberflächentests
+        # The names of the files come from an input: only names of test files get through.
+        run: |
+          files=()
+          for name in $TESTS; do
+            [[ "$name" =~ ^[a-z0-9-]+\.spec\.ts$ ]] || { echo "Kein Name einer Testdatei: $name"; exit 1; }
+            files+=("$name")
+          done
+          pnpm --filter @hakerl/e2e exec playwright test --workers=2 --shard="$SHARD" "${files[@]}"
+        env:
+          E2E_BROWSER: ${{ matrix.browser }}
+          SHARD: ${{ matrix.shard }}
+          TESTS: ${{ inputs.tests }}
+      - name: Testbericht hochladen
+        if: failure()
+        uses: actions/upload-artifact@v7
+        with:
+          name: bericht-${{ matrix.browser }}-${{ strategy.job-index }}
+          path: |
+            e2e/playwright-report
+            e2e/test-results
+          if-no-files-found: ignore
+          retention-days: 7

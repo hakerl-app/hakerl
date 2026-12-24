@@ -1,0 +1,51 @@
+# Dependencies
+node_modules/
+.pnpm-store/
+
+# Build output
+dist/
+build/
+coverage/
+*.tsbuildinfo
+
+# Test output
+e2e/screenshots/
+playwright-report/
+test-results/
+blob-report/
+
+# Environment and secrets
+.env
+.env.*
+!.env.example
+
+# Logs
+*.log
+npm-debug.log*
+pnpm-debug.log*
+
+# Editors and OS
+.idea/
+.vscode/*
+!.vscode/extensions.json
+!.vscode/settings.json
+.DS_Store
+Thumbs.db
+
+# Caches
+.eslintcache
+.cache/
+.vite/
+
+# Generated Prisma client (pnpm generate)
+apps/api/src/generated/
+
+# Attachments uploaded during local development (ATTACHMENTS_DIR)
+/apps/api/data/
+/data/
+
+# Backups made by scripts/backup.sh (they contain secrets)
+backups/
+
+# Requests and status of the update service (scripts/setup-updater.sh)
+/update/

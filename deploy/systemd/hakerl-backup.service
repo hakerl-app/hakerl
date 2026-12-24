@@ -1,0 +1,10 @@
+# Hakerl: nightly backup (docs/SICHERUNG.md, section 2). Copy to /etc/systemd/system/.
+[Unit]
+Description=Hakerl Sicherung
+Requires=docker.service
+After=docker.service
+
+[Service]
+Type=oneshot
+WorkingDirectory=/opt/hakerl
+ExecStart=/opt/hakerl/scripts/backup.sh --keep-days 14 /var/backups/hakerl

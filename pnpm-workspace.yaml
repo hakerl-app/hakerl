@@ -1,0 +1,56 @@
+packages:
+  - apps/*
+  - packages/*
+  - e2e
+
+# One place for every version that is used by more than one package
+# (or that must stay in lockstep, like the two TypeScript installs).
+catalog:
+  # TypeScript 7 (native compiler) provides the `tsc` binary.
+  "@typescript/native": npm:typescript@7.0.2
+  # TypeScript 6 JS API for tools that `import "typescript"` (typescript-eslint).
+  typescript: npm:@typescript/typescript6@6.0.2
+  "@types/node": ^22.20.7
+  "@types/react": ^19.3.3
+  "@types/react-dom": ^19.3.0
+  "@eslint/js": ^10.0.1
+  eslint: ^10.15.0
+  eslint-config-prettier: ^10.1.8
+  eslint-plugin-jsx-a11y: ^6.10.2
+  eslint-plugin-react-hooks: ^7.1.1
+  eslint-plugin-react-refresh: ^0.5.8
+  globals: ^17.14.0
+  prettier: ^3.10.1
+  typescript-eslint: ^8.74.0
+  vite: ^8.3.8
+  vitest: ^5.1.2
+  zod: ^4.6.7
+  react: ^19.3.1
+  react-dom: ^19.3.1
+
+# pnpm 10 runs no dependency build scripts unless they are listed here.
+onlyBuiltDependencies:
+  # Downloads the schema engine binary that "prisma migrate" needs.
+  - "@prisma/engines"
+  # Preinstall only checks the Node.js version.
+  - prisma
+# Build scripts that are deliberately not run.
+ignoredBuiltDependencies:
+  # Only verifies the platform binary, which the optional dependency already provides (via tsx).
+  - esbuild
+  # Ships prebuilt binaries for glibc and musl; nothing to compile.
+  - argon2
+# Fail the install when a new dependency wants to run a build script
+# that was neither allowed nor ignored.
+strictDepBuilds: true
+
+engineStrict: true
+linkWorkspacePackages: true
+saveWorkspaceProtocol: rolling
+
+peerDependencyRules:
+  allowedVersions:
+    # jsx-a11y 6.10.2 declares eslint <=9 but runs on ESLint 10 (checked in the toolchain spike).
+    "eslint-plugin-jsx-a11y>eslint": "10"
+    # Optional peer for the experimental tsgo backend; not used.
+    "@typescript-eslint/typescript-estree>@typescript/native": "7"

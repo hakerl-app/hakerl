@@ -1,0 +1,12 @@
+{
+  // The extension (F7): browser code in src, the build in scripts (run by tsx in Node).
+  "extends": "../../tsconfig.base.json",
+  "compilerOptions": {
+    "lib": ["es2024", "dom", "dom.iterable"],
+    "types": ["chrome", "node"],
+    "module": "preserve",
+    "moduleResolution": "bundler",
+    "allowImportingTsExtensions": true
+  },
+  "include": ["src", "scripts", "vitest.config.ts"]
+}

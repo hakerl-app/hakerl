@@ -1,0 +1,15 @@
+# Hakerl: looks for new versions and installs them when an admin asks for it in the app (I10,
+# docs/UPDATE.md). Set up by scripts/setup-updater.sh, started by the path and the timer.
+[Unit]
+Description=Hakerl Update
+Requires=docker.service
+After=docker.service network-online.target
+Wants=network-online.target
+StartLimitIntervalSec=0
+
+[Service]
+Type=oneshot
+# git and docker look for their settings there.
+Environment=HOME=/root
+WorkingDirectory=/opt/hakerl
+ExecStart=/opt/hakerl/scripts/updater.sh run

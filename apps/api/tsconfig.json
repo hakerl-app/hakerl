@@ -1,0 +1,12 @@
+{
+  "extends": "../../tsconfig.base.json",
+  "compilerOptions": {
+    "types": ["node"],
+    /* NestJS: legacy decorators with emitted parameter types for dependency injection */
+    "experimentalDecorators": true,
+    "emitDecoratorMetadata": true,
+    /* Constructor parameter properties (private readonly x: X) are not erasable syntax */
+    "erasableSyntaxOnly": false
+  },
+  "include": ["src", "test", "scripts", "*.ts"]
+}

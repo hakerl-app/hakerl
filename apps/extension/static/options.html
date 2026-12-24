@@ -1,0 +1,60 @@
+<!doctype html>
+<html lang="de">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Hakerl</title>
+    <link rel="stylesheet" href="ui.css" />
+  </head>
+  <body class="options">
+    <main class="stack">
+      <h1 data-text="optionsHeading"></h1>
+      <p data-text="optionsIntro"></p>
+      <form id="form" class="stack" novalidate>
+        <div class="field">
+          <label for="address" data-text="address"></label>
+          <input
+            id="address"
+            name="address"
+            type="url"
+            inputmode="url"
+            autocomplete="url"
+            spellcheck="false"
+            placeholder="https://hakerl.example.at"
+            aria-describedby="address-hint address-error"
+          />
+          <p class="hint" id="address-hint" data-text="addressHint"></p>
+          <p class="error" id="address-error"></p>
+        </div>
+        <div class="field">
+          <label for="token" data-text="token"></label>
+          <input
+            id="token"
+            name="token"
+            type="password"
+            autocomplete="off"
+            spellcheck="false"
+            aria-describedby="token-hint token-error"
+          />
+          <p class="hint" id="token-hint" data-text="tokenHint"></p>
+          <p class="error" id="token-error"></p>
+        </div>
+        <p id="insecure" class="warning" data-text="insecure" hidden></p>
+        <p class="error" id="error" role="alert"></p>
+        <p id="status" role="status" tabindex="-1"></p>
+        <div class="actions">
+          <button type="submit" id="save" class="primary" data-text="saveAndCheck"></button>
+          <button
+            type="button"
+            id="disconnect"
+            class="plain danger"
+            data-text="disconnect"
+            hidden
+          ></button>
+        </div>
+      </form>
+      <p class="hint" data-text="shortcut"></p>
+    </main>
+    <script src="options.js"></script>
+  </body>
+</html>

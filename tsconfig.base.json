@@ -1,0 +1,40 @@
+{
+  "$schema": "https://json.schemastore.org/tsconfig",
+  "compilerOptions": {
+    /* Language and environment */
+    "target": "es2024",
+    "lib": ["es2024"],
+    "types": [],
+    "moduleDetection": "force",
+
+    /* Modules: Node packages use nodenext, the Vite app overrides this */
+    "module": "nodenext",
+    "resolveJsonModule": true,
+    /* Workspace packages export their TypeScript sources under this condition */
+    "customConditions": ["@hakerl/source"],
+
+    /* Strictness */
+    "strict": true,
+    "noUncheckedIndexedAccess": true,
+    "exactOptionalPropertyTypes": true,
+    "noImplicitOverride": true,
+    "noImplicitReturns": true,
+    "noFallthroughCasesInSwitch": true,
+    "noPropertyAccessFromIndexSignature": true,
+    "noUnusedLocals": true,
+    "noUnusedParameters": true,
+    "noUncheckedSideEffectImports": true,
+    "allowUnreachableCode": false,
+    "allowUnusedLabels": false,
+    "forceConsistentCasingInFileNames": true,
+
+    /* Interop with single-file transpilers (Vite/oxc, swc) */
+    "verbatimModuleSyntax": true,
+    "isolatedModules": true,
+    "erasableSyntaxOnly": true,
+
+    /* Output: packages type-check with noEmit, tsconfig.build.json turns emit on */
+    "noEmit": true,
+    "skipLibCheck": true
+  }
+}

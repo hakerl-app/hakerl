@@ -1,0 +1,9 @@
+# Hakerl behind WireGuard with HTTPS inside the tunnel (docs/BETRIEB-WIREGUARD.md, section 5).
+# Goes to /etc/caddy/Caddyfile. Caddy listens on the address of the tunnel only and signs the
+# certificate with its own certificate authority; the devices get its root certificate once.
+hakerl.firma.example {
+	bind 10.8.0.1
+	tls internal
+	header Strict-Transport-Security "max-age=31536000"
+	reverse_proxy 127.0.0.1:8080
+}

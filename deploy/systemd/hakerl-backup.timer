@@ -1,0 +1,11 @@
+# Hakerl: starts the backup every night (docs/SICHERUNG.md, section 2). Copy to /etc/systemd/system/.
+[Unit]
+Description=Hakerl Sicherung jede Nacht
+
+[Timer]
+OnCalendar=*-*-* 03:15:00
+# Catches up after the server was off at that time.
+Persistent=true
+
+[Install]
+WantedBy=timers.target

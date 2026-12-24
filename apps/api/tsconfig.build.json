@@ -1,0 +1,14 @@
+{
+  "extends": "./tsconfig.json",
+  "compilerOptions": {
+    "noEmit": false,
+    "rootDir": "src",
+    "outDir": "dist",
+    "sourceMap": true,
+    "removeComments": true,
+    /* Resolve @hakerl/shared through its built dist, exactly like node does at runtime */
+    "customConditions": []
+  },
+  "include": ["src"],
+  "exclude": ["src/**/*.spec.ts"]
+}

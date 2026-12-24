@@ -1,0 +1,43 @@
+name: Bug / Fehler
+description: Something does not work as it should. / Etwas geht nicht, wie es soll.
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        English or German, both are fine. Please leave out names, addresses and secrets, also in pictures.
+        A security problem does not belong here: use "Security → Report a vulnerability".
+  - type: textarea
+    id: what
+    attributes:
+      label: What happens? / Was passiert?
+      description: And what did you expect? / Und was hast du erwartet?
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps / Schritte
+      placeholder: |
+        1. Open …
+        2. Tap …
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: Version
+      description: Settings → System / Einstellungen → System
+    validations:
+      required: true
+  - type: input
+    id: device
+    attributes:
+      label: Device and browser / Gerät und Browser
+      placeholder: iPhone 16, Safari, as an app on the home screen
+  - type: textarea
+    id: logs
+    attributes:
+      label: Log of the server / Protokoll des Servers
+      description: "Only if it fits: docker compose logs --tail=100 api"
+      render: text

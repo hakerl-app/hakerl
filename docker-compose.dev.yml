@@ -1,0 +1,25 @@
+# Development only: a PostgreSQL for `pnpm dev` and `pnpm test`, reachable on localhost:5432.
+#   docker compose -f docker-compose.dev.yml up -d
+# The password is public on purpose; the port is bound to this machine only.
+name: hakerl-dev
+
+services:
+  db:
+    image: postgres:19-trixie
+    environment:
+      POSTGRES_DB: hakerl_dev
+      POSTGRES_USER: hakerl
+      POSTGRES_PASSWORD: hakerl
+      POSTGRES_INITDB_ARGS: --locale-provider=icu --icu-locale=de-AT
+    ports:
+      - "127.0.0.1:5432:5432"
+    volumes:
+      - dev-db-data:/var/lib/postgresql
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready --username=hakerl --dbname=hakerl_dev --host=127.0.0.1"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+volumes:
+  dev-db-data:

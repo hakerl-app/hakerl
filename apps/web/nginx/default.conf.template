@@ -1,0 +1,122 @@
+# Rendered at container start into /etc/nginx/conf.d/default.conf.
+# Only ${API_UPSTREAM}, ${CLIENT_MAX_BODY_SIZE} and ${NGINX_LOCAL_RESOLVERS} are replaced.
+
+# WebSocket upgrade: forward "Connection: upgrade" only when the client asked for it.
+map $http_upgrade $connection_upgrade {
+    default upgrade;
+    ''      close;
+}
+
+# Keep the scheme reported by an outer TLS proxy; otherwise use our own.
+map $http_x_forwarded_proto $forwarded_proto {
+    default $http_x_forwarded_proto;
+    ''      $scheme;
+}
+
+server {
+    listen 8080;
+    server_name _;
+    server_tokens off;
+
+    root /usr/share/nginx/html;
+    index index.html;
+
+    # Uploads (attachments). Keep in sync with the limit enforced by the API.
+    client_max_body_size ${CLIENT_MAX_BODY_SIZE};
+
+    # Container DNS. Together with the variable in proxy_pass this re-resolves the
+    # API address, so nginx starts without the API and survives its re-creation.
+    resolver ${NGINX_LOCAL_RESOLVERS} valid=10s ipv6=off;
+
+    gzip on;
+    gzip_comp_level 5;
+    gzip_min_length 1024;
+    gzip_proxied any;
+    gzip_vary on;
+    gzip_types text/plain text/css text/javascript application/javascript application/json
+               application/manifest+json application/xml image/svg+xml;
+
+    # Liveness of nginx itself, independent of the API.
+    location = /healthz {
+        access_log off;
+        default_type text/plain;
+        return 200 "ok\n";
+    }
+
+    # API and WebSocket gateway (keep the gateway path below /api/).
+    location /api/ {
+        set $api_upstream http://${API_UPSTREAM};
+        proxy_pass $api_upstream;
+        proxy_http_version 1.1;
+
+        proxy_set_header Host $http_host;
+        proxy_set_header X-Forwarded-Host $http_host;
+        proxy_set_header X-Real-IP $remote_addr;
+        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+        proxy_set_header X-Forwarded-Proto $forwarded_proto;
+        proxy_set_header Upgrade $http_upgrade;
+        proxy_set_header Connection $connection_upgrade;
+
+        # Long-lived WebSocket connections.
+        proxy_read_timeout 3600s;
+        proxy_send_timeout 3600s;
+
+        # Stream uploads and downloads instead of spooling them to temp files.
+        proxy_request_buffering off;
+        proxy_max_temp_file_size 0;
+
+        # The address of a calendar subscription (F4) holds its secret: no access log.
+        # Inherits the headers above; proxy_pass and its variable are set again.
+        location /api/calendar/ {
+            access_log off;
+            set $api_upstream http://${API_UPSTREAM};
+            proxy_pass $api_upstream;
+        }
+    }
+
+    # The web app manifest (H1), one per language (J8). Its media type is set here, so that it does not depend on the
+    # mime.types of the nginx version in use.
+    location ~ ^/manifest(\.en)?\.webmanifest$ {
+        include /etc/nginx/snippets/security-headers.conf;
+        add_header Cache-Control "no-cache" always;
+        types { }
+        default_type application/manifest+json;
+        try_files $uri =404;
+    }
+
+    # Sharing into the installed app (H3): the service worker takes the POST itself. Without it
+    # the content goes nowhere: a 303 to the empty page, relative, so that it is right behind
+    # the TLS proxy too. The headers against framing stay, since this page fills a form.
+    location = /share {
+        include /etc/nginx/snippets/security-headers.conf;
+        add_header Cache-Control "no-cache" always;
+        absolute_redirect off;
+        if ($request_method = POST) {
+            return 303 /share;
+        }
+        try_files /index.html =404;
+    }
+
+    # The browser extension (F7) as ZIP files. A missing file is a 404, never the app.
+    location /erweiterung/ {
+        include /etc/nginx/snippets/security-headers.conf;
+        add_header Cache-Control "no-cache" always;
+        types { }
+        default_type application/zip;
+        try_files $uri =404;
+    }
+
+    # Content-hashed build output (JS, CSS, fonts): cache for a year.
+    location /assets/ {
+        include /etc/nginx/snippets/security-headers.conf;
+        add_header Cache-Control "public, max-age=31536000, immutable" always;
+        try_files $uri =404;
+    }
+
+    # Everything else: real files first, then the SPA entry point. Always revalidate.
+    location / {
+        include /etc/nginx/snippets/security-headers.conf;
+        add_header Cache-Control "no-cache" always;
+        try_files $uri /index.html;
+    }
+}

@@ -1,0 +1,12 @@
+# Hakerl: looks for a new version once a day (I10, docs/UPDATE.md). It never installs one.
+[Unit]
+Description=Hakerl sucht täglich nach einer neuen Version
+
+[Timer]
+OnCalendar=*-*-* 05:40:00
+RandomizedDelaySec=30min
+# Catches up after the server was off at that time.
+Persistent=true
+
+[Install]
+WantedBy=timers.target

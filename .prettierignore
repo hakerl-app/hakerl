@@ -1,0 +1,8 @@
+# Prettier also honours .gitignore. Only tracked files that must not be reformatted go here.
+pnpm-lock.yaml
+design/
+*.md
+**/prisma/migrations/
+# Generated from design/tokens.json (pnpm tokens)
+apps/web/src/styles/tokens.css
+packages/shared/src/design-tokens.generated.ts

@@ -1,0 +1,28 @@
+<!doctype html>
+<html lang="de">
+  <head>
+    <meta charset="UTF-8" />
+    <!-- "cover": the page reaches to every edge of the display; styles/theme.css has the room that
+         the Dynamic Island, the round corners and the home bar need (V74). -->
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+    <meta name="color-scheme" content="light dark" />
+    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+    <!-- Installable as an app (H1): manifest, icon for iOS, colour of the system bars. -->
+    <link rel="manifest" href="/manifest.webmanifest" />
+    <link rel="apple-touch-icon" href="/icons/apple-touch-icon.png" />
+    <meta name="mobile-web-app-capable" content="yes" />
+    <!-- No "black-translucent": from iOS 26 on it lays a veil over the page, and in light mode the
+         clock would be white on white. The strip takes the colour of the page (theme/page-edge). -->
+    <meta name="apple-mobile-web-app-title" content="Hakerl" />
+    <meta name="theme-color" content="#FFFFFF" media="(prefers-color-scheme: light)" />
+    <meta name="theme-color" content="#0F1215" media="(prefers-color-scheme: dark)" />
+    <title>Hakerl</title>
+    <!-- Classic external script on purpose: it runs before the first paint (no flash of the wrong
+         theme) and the production CSP (script-src 'self') forbids inline scripts. -->
+    <script src="/theme-boot.js"></script>
+  </head>
+  <body>
+    <div id="root"></div>
+    <script type="module" src="/src/main.tsx"></script>
+  </body>
+</html>

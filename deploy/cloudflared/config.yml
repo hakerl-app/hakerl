@@ -1,0 +1,8 @@
+# Hakerl behind a Cloudflare Tunnel (docs/BETRIEB-INTERNET.md, variant C).
+# Goes to /etc/cloudflared/config.yml, with the real name and the credentials file of the tunnel.
+tunnel: hakerl
+credentials-file: CREDENTIALS_FILE
+ingress:
+  - hostname: hakerl.firma.example
+    service: http://localhost:8080
+  - service: http_status:404

@@ -1,0 +1,7 @@
+# Hakerl behind Caddy (docs/BETRIEB-INTERNET.md, variant A). Goes to /etc/caddy/Caddyfile.
+# Caddy gets and renews the certificate by itself and passes on the host name, the address of
+# the user, the protocol and WebSocket connections.
+hakerl.firma.example {
+	header Strict-Transport-Security "max-age=31536000"
+	reverse_proxy 127.0.0.1:8080
+}

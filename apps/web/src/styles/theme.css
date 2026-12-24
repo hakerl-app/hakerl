@@ -1,0 +1,238 @@
+/*
+ * Hakerl theme for Tailwind 4 and shadcn/ui. Hand-written; the colour values themselves live in
+ * tokens.css (generated from design/tokens.json). Everything here follows design guide,
+ * section "Gestaltung 2", and the prototype design draft.
+ */
+
+/*
+ * Dark variant for shadcn's "dark:" utilities. Dark applies when data-mode="dark" is set, or
+ * when no data-mode is set and the system prefers dark (same rule as color-scheme in tokens.css).
+ */
+@custom-variant dark {
+  &:where([data-mode="dark"], [data-mode="dark"] *) {
+    @slot;
+  }
+  @media (prefers-color-scheme: dark) {
+    &:where(:root:not([data-mode]), :root:not([data-mode]) *) {
+      @slot;
+    }
+  }
+}
+
+/* A fine pointer on a screen of desktop width: controls are 36px high there, 44px elsewhere. */
+@custom-variant fine {
+  @media (pointer: fine) and (width >= 48rem) {
+    @slot;
+  }
+}
+
+/*
+ * No fixed colours in components (design guide): drop Tailwind's default palette so that classes
+ * like bg-red-500 do not exist. Black and white stay for the ink of shadows.
+ */
+@theme {
+  --color-*: initial;
+  --color-black: #000;
+  --color-white: #fff;
+
+  /*
+   * The only radii there are. Chips, avatars, checks and switches use rounded-full.
+   *   sm  the chosen part inside a segmented control, a key cap
+   *   md  controls: button, field, select, menu row, segmented control
+   *   lg  cards, popovers, surfaces
+   *   xl  dialogs and sheets
+   */
+  --radius-*: initial;
+  --radius-sm: 6px;
+  --radius-md: 8px;
+  --radius-lg: 12px;
+  --radius-xl: 16px;
+
+  /*
+   * The type scale. Text itself (14px, 15px on phones) is the size of the body and needs no
+   * class.
+   *   2xs 11  bottom bar and counters only
+   *   xs  12  chips, group headings of the navigation
+   *   sm  13  additional lines, help, labels of fields
+   *   md  16  heading of an empty state, the field of the command search
+   *   lg  20  a section: sub-page of the settings, title of a dialog
+   *   xl  22  title of a task; page title on phones
+   *   2xl 24  page title
+   *   3xl 28  title of the sign-in pages, one big number
+   */
+  --text-*: initial;
+  --text-2xs: 0.6875rem;
+  --text-2xs--line-height: 1.2;
+  --text-xs: 0.75rem;
+  --text-xs--line-height: 1.35;
+  --text-sm: 0.8125rem;
+  --text-sm--line-height: 1.4;
+  --text-md: 1rem;
+  --text-md--line-height: 1.4;
+  --text-lg: 1.25rem;
+  --text-lg--line-height: 1.3;
+  --text-xl: 1.375rem;
+  --text-xl--line-height: 1.3;
+  --text-2xl: 1.5rem;
+  --text-2xl--line-height: 1.25;
+  --text-3xl: 1.75rem;
+  --text-3xl--line-height: 1.2;
+  /* Only for the timer of the focus tunnel (B12): 88 px, one line. */
+  --text-clock: 5.5rem;
+  --text-clock--line-height: 1;
+
+  /* Only what floats has a shadow; a card has a hairline and a very light one. */
+  --shadow-*: initial;
+  --shadow-card: 0 1px 2px var(--shade-1);
+  --shadow-lift: 0 6px 16px var(--shade-hover);
+  --shadow-float: 0 16px 40px var(--shade-2), 0 2px 6px var(--shade-1);
+  /* The card in the hand with effects on (J6): soft, in the accent or its glow. */
+  --shadow-ghost: 0 14px 32px -8px color-mix(in srgb, var(--glow-a, var(--accent)) 45%, transparent);
+
+  /* 150ms for states, 220ms for what opens, about 280ms for what glides to a new place. */
+  --ease-soft: cubic-bezier(0.2, 0.8, 0.2, 1);
+  /* A little past the goal and back: only for what springs (J6). */
+  --ease-spring: cubic-bezier(0.34, 1.56, 0.64, 1);
+  --default-transition-duration: var(--dur-state);
+}
+
+/*
+ * Hakerl tokens -> shadcn's semantic colour names. This block replaces the :root/.dark variable
+ * blocks that "shadcn init" generates. "inline" makes utilities reference our variables directly,
+ * so they follow data-template / data-mode on any element.
+ */
+@theme inline {
+  --font-sans: "Inter", ui-sans-serif, system-ui, sans-serif;
+  --font-heading: "Space Grotesk", "Inter", ui-sans-serif, system-ui, sans-serif;
+
+  --color-background: var(--bg);
+  --color-foreground: var(--text);
+  --color-card: var(--surface);
+  --color-card-foreground: var(--text);
+  --color-popover: var(--surface);
+  --color-popover-foreground: var(--text);
+  --color-primary: var(--accent);
+  --color-primary-foreground: var(--on-accent);
+  --color-secondary: var(--soft);
+  --color-secondary-foreground: var(--soft-text);
+  --color-accent: var(--soft);
+  --color-accent-foreground: var(--soft-text);
+  --color-muted: var(--well);
+  --color-muted-foreground: var(--muted);
+  --color-destructive: var(--danger);
+  --color-border: var(--border);
+  --color-input: var(--border);
+  --color-ring: var(--accent);
+
+  /* Hakerl extras. Label colours (text-label-*-foreground) come from tokens.css. */
+  --color-surface: var(--surface);
+  --color-side: var(--side);
+  --color-well: var(--well);
+  --color-raised: var(--raised);
+  --color-track: var(--track);
+  --color-scrim: var(--scrim);
+  --color-glass: var(--glass);
+  /* A filled button under the pointer and pressed, and the tint behind a red action in a row. */
+  --color-primary-hover: var(--accent-hover);
+  --color-primary-press: var(--accent-press);
+  --color-destructive-hover: var(--danger-hover);
+  --color-destructive-soft: var(--danger-soft);
+
+  /* The height of a control: h-control, min-h-control, size-control. */
+  --spacing-control: var(--h);
+}
+
+/*
+ * Raw aliases for shadcn components that use var(--secondary) etc. directly in arbitrary values.
+ * NOT aliased, because the names collide with Hakerl tokens of a different meaning:
+ *   --muted  (Hakerl: secondary text; shadcn: subtle surface)
+ *   --accent (Hakerl: brand colour;   shadcn: hover surface)
+ * A component that uses var(--muted) or var(--accent) directly must be edited after "shadcn add"
+ * (src/components/ui/shadcn-vars.test.ts guards this). --border means the same in both.
+ */
+:root,
+[data-template],
+[data-mode] {
+  --background: var(--bg);
+
+  /*
+   * The steps of the pictures behind the pages (V72, theme/backdrop.tsx), between the page and
+   * the tint of the colour template: a text that is readable on both is readable on each step.
+   */
+  --scene-0: color-mix(in srgb, var(--soft) 30%, var(--bg));
+  --scene-1: color-mix(in srgb, var(--soft) 55%, var(--bg));
+  --scene-2: color-mix(in srgb, var(--soft) 78%, var(--bg));
+  --scene-3: var(--soft);
+  /* What lies on the page and has to cover something, e.g. the fixed column of the table. */
+  --page: var(--bg);
+  --foreground: var(--text);
+  --card: var(--surface);
+  --card-foreground: var(--text);
+  --popover: var(--surface);
+  --popover-foreground: var(--text);
+  --primary: var(--accent);
+  --primary-foreground: var(--on-accent);
+  --secondary: var(--soft);
+  --secondary-foreground: var(--soft-text);
+  --accent-foreground: var(--soft-text);
+  --muted-foreground: var(--muted);
+  --destructive: var(--danger);
+  --input: var(--border);
+  --ring: var(--accent);
+
+  /*
+   * The ink of shadows, the veil behind what floats and the glass of the bottom bar. In the
+   * light they are tints of the text and page colours, in the dark plain black.
+   */
+  --shade-1: light-dark(
+    color-mix(in srgb, var(--text) 6%, transparent),
+    color-mix(in srgb, #000 40%, transparent)
+  );
+  --shade-2: light-dark(
+    color-mix(in srgb, var(--text) 16%, transparent),
+    color-mix(in srgb, #000 60%, transparent)
+  );
+  --shade-hover: light-dark(
+    color-mix(in srgb, var(--text) 10%, transparent),
+    color-mix(in srgb, #000 45%, transparent)
+  );
+  --scrim: light-dark(
+    color-mix(in srgb, var(--text) 32%, transparent),
+    color-mix(in srgb, #000 55%, transparent)
+  );
+  --glass: color-mix(in srgb, var(--bg) 82%, transparent);
+  --accent-hover: color-mix(in srgb, var(--accent) 91%, #000);
+  --accent-press: color-mix(in srgb, var(--accent) 82%, #000);
+  --danger-hover: color-mix(in srgb, var(--danger) 91%, #000);
+  --danger-soft: color-mix(in srgb, var(--danger) 12%, transparent);
+}
+
+/* With a picture behind the pages the page is its quietest step. */
+:root:has([data-backdrop]) {
+  --page: var(--scene-0);
+}
+
+/*
+ * 36px with a fine pointer on a wide screen, 44px with a coarse one and below 768px.
+ * The times of motion: a state changes, something opens, something glides to a new place.
+ * Use them as duration-(--dur-state), duration-(--dur-open), duration-(--dur-move).
+ */
+:root {
+  /*
+   * What the device needs at each edge of the display (V74): Dynamic Island, round corners,
+   * home bar. 0 on every other device and below the bar of the browser.
+   */
+  --inset-top: env(safe-area-inset-top, 0px);
+  --inset-right: env(safe-area-inset-right, 0px);
+  --inset-bottom: env(safe-area-inset-bottom, 0px);
+  --inset-left: env(safe-area-inset-left, 0px);
+  --h: 44px;
+  --dur-state: 150ms;
+  --dur-open: 220ms;
+  --dur-move: 280ms;
+}
+@media (pointer: fine) and (width >= 48rem) {
+  :root {
+    --h: 36px;
+  }
+}

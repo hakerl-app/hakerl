@@ -1,0 +1,114 @@
+# Hakerl: web (nginx, the only published port), api (NestJS), db (PostgreSQL).
+# All settings come from the file .env next to this file (see .env.example).
+name: hakerl
+
+# Container logs are kept small: five files of 10 MB per service, the oldest one goes.
+# Without this the logs grow until the disk is full.
+x-logging: &logging
+  driver: json-file
+  options:
+    max-size: 10m
+    max-file: "5"
+
+services:
+  db:
+    image: postgres:19-trixie
+    restart: unless-stopped
+    logging: *logging
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB:-hakerl}
+      POSTGRES_USER: ${POSTGRES_USER:-hakerl}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?POSTGRES_PASSWORD fehlt in .env}
+      # German sort order (ä next to a). Only read when the data volume is created.
+      POSTGRES_INITDB_ARGS: --locale-provider=icu --icu-locale=de-AT
+      TZ: ${TZ:-Europe/Vienna}
+    volumes:
+      # PostgreSQL 18+ images keep their data in /var/lib/postgresql/<major>/docker.
+      # Mount the parent folder, not /var/lib/postgresql/data as with 17 and older.
+      - db-data:/var/lib/postgresql
+    healthcheck:
+      test:
+        [
+          "CMD-SHELL",
+          'pg_isready --username="$${POSTGRES_USER}" --dbname="$${POSTGRES_DB}" --host=127.0.0.1',
+        ]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 60s
+      start_interval: 2s
+    # Enough shared memory for parallel queries (Docker's default is 64 MB).
+    shm_size: 256mb
+    security_opt:
+      - no-new-privileges:true
+
+  api:
+    build:
+      context: .
+      dockerfile: apps/api/Dockerfile
+    image: hakerl-api:local
+    restart: unless-stopped
+    logging: *logging
+    # Small init process: forwards signals and reaps child processes.
+    init: true
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      DATABASE_URL: postgresql://${POSTGRES_USER:-hakerl}:${POSTGRES_PASSWORD:?POSTGRES_PASSWORD fehlt in .env}@db:5432/${POSTGRES_DB:-hakerl}
+      TRUST_PROXY_HOPS: ${TRUST_PROXY_HOPS:-1}
+      LOGIN_RATE_LIMIT: ${LOGIN_RATE_LIMIT:-10}
+      ATTACHMENTS_DIR: /data/attachments
+      ATTACHMENT_MAX_MB: ${ATTACHMENT_MAX_MB:-25}
+      UPDATE_DIR: /data/update
+      # Encrypts stored secrets such as the API key of the AI (K6). Empty = not set.
+      APP_SECRET: ${APP_SECRET:-}
+      PUBLIC_MODE: ${PUBLIC_MODE:-false}
+      MICROSOFT_LOGIN_URL: ${MICROSOFT_LOGIN_URL:-https://login.microsoftonline.com}
+      TZ: ${TZ:-Europe/Vienna}
+    volumes:
+      # Files attached to tasks (A10). Part of every backup, next to the database.
+      - attachments:/data/attachments
+      # Updates from the app (I10, scripts/setup-updater.sh): it leaves requests in the first
+      # folder and can only read the second. Without the service both stay empty.
+      - ./update/requests:/data/update/requests
+      - ./update/status:/data/update/status:ro
+    # The image is immutable at runtime; only /tmp, the attachments volume and the folder for
+    # update requests are writable.
+    read_only: true
+    tmpfs:
+      - /tmp
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+
+  web:
+    build:
+      context: .
+      dockerfile: apps/web/Dockerfile
+    image: hakerl-web:local
+    restart: unless-stopped
+    logging: *logging
+    depends_on:
+      api:
+        condition: service_healthy
+    environment:
+      # Largest request body nginx lets through: the upload limit of the API.
+      CLIENT_MAX_BODY_SIZE: ${ATTACHMENT_MAX_MB:-25}m
+    ports:
+      # The only published port. HAKERL_BIND limits it to one address of the host.
+      - "${HAKERL_BIND:-0.0.0.0}:${HAKERL_PORT:-8080}:8080"
+    read_only: true
+    tmpfs:
+      # nginx pid file and temp files, and the config rendered from the template at start.
+      - /tmp
+      - /etc/nginx/conf.d:uid=101,gid=101
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+
+volumes:
+  db-data:
+  attachments:

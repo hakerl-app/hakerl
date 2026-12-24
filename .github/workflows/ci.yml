@@ -1,0 +1,136 @@
+name: CI
+
+# Runs for pull requests, version tags, on demand and for a push to the branch "ci"
+# (plan, Phase 8b). A push to main does not start it: one run takes about 40
+# minutes of the account's minutes, and the working session pushes every few minutes.
+# The session starts a run with: git push origin main:ci
+on:
+  push:
+    branches: [ci]
+    tags: ["v*"]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.event_name }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  checks:
+    name: Lint, Tests, Build
+    runs-on: ubuntu-24.04
+    # The runner of a private repository has two cores; the tests mostly wait for PostgreSQL.
+    timeout-minutes: 40
+    services:
+      # Same image as the db service in docker-compose.yml.
+      postgres:
+        image: postgres:19-trixie
+        env:
+          POSTGRES_USER: hakerl
+          POSTGRES_PASSWORD: hakerl
+          POSTGRES_DB: hakerl_test
+          POSTGRES_INITDB_ARGS: --locale-provider=icu --icu-locale=de-AT
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready --username=hakerl --dbname=hakerl_test"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 12
+    env:
+      TEST_DATABASE_URL: postgresql://hakerl:hakerl@localhost:5432/hakerl_test
+    steps:
+      - uses: actions/checkout@v7
+      # Reads the pnpm version from "packageManager" in package.json.
+      - uses: pnpm/action-setup@v6
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 26
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm lint
+      # Three workers, as on a machine with four cores: each has its own database.
+      - run: pnpm test --maxWorkers=3
+      - run: pnpm build
+
+  system:
+    name: Starttest mit docker compose und Oberflächentests
+    runs-on: ubuntu-24.04
+    timeout-minutes: 75
+    steps:
+      - uses: actions/checkout@v7
+
+      # The same command the installation guide gives to the administrator.
+      - name: .env aus .env.example erzeugen
+        run: |
+          cp .env.example .env && sed -i "s|^POSTGRES_PASSWORD=.*|POSTGRES_PASSWORD=$(openssl rand -hex 24)|; s|^APP_SECRET=.*|APP_SECRET=$(openssl rand -hex 32)|" .env && chmod 600 .env
+          # Many test users sign in from one address within seconds.
+          sed -i "s|^LOGIN_RATE_LIMIT=.*|LOGIN_RATE_LIMIT=1000|" .env
+
+      - name: Gesamtsystem bauen und starten
+        run: docker compose up -d --build --wait --wait-timeout 300
+
+      - name: /api/health über den Web-Port prüfen
+        run: |
+          curl --fail --silent --show-error --retry 10 --retry-delay 2 --retry-all-errors \
+            http://localhost:8080/api/health
+
+      - name: Ersten Admin per Befehl anlegen
+        run: |
+          docker compose exec -T api pnpm cli admin:create --email ci-admin@hakerl.example --name "CI Admin"
+
+      - name: Beispielkonten laden
+        run: docker compose exec -T -e SEED_DEMO_DATA=yes api pnpm seed:prod
+
+      # Backup, loss of everything (volumes and .env) and restore, as docs/SICHERUNG.md has it.
+      # The browser tests below then run against the restored installation.
+      - name: Sicherung und Wiederherstellung durchspielen
+        run: ./scripts/check-backup.sh --destroy-this-installation
+
+      - uses: pnpm/action-setup@v6
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 26
+          cache: pnpm
+      - name: Abhängigkeiten der Oberflächentests installieren
+        run: pnpm install --frozen-lockfile --filter "@hakerl/e2e..."
+      - name: Browser installieren
+        run: pnpm --filter @hakerl/e2e exec playwright install --with-deps chromium
+
+      # Runs against the containers, so nginx, the security headers and the API are part of the test.
+      - name: Oberflächentests gegen das laufende System
+        # Two workers, as locally; Playwright would take one on two cores.
+        run: pnpm --filter @hakerl/e2e test --workers=2
+        env:
+          E2E_BASE_URL: http://localhost:8080
+
+      - name: Bildschirmfotos der zwölf Kombinationen hochladen
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: bildschirmfotos
+          path: e2e/screenshots
+          if-no-files-found: ignore
+          retention-days: 14
+
+      - name: Testbericht hochladen
+        if: failure()
+        uses: actions/upload-artifact@v7
+        with:
+          name: playwright-bericht
+          path: |
+            e2e/playwright-report
+            e2e/test-results
+          if-no-files-found: ignore
+          retention-days: 14
+
+      - name: Protokolle der Container zeigen
+        if: failure()
+        run: docker compose logs --no-color --tail 200
+
+      - name: System stoppen
+        if: always()
+        run: docker compose down -v

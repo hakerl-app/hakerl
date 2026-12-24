@@ -1,0 +1,16 @@
+# Hakerl behind WireGuard (docs/BETRIEB-WIREGUARD.md, section 2): the published port answers
+# only to what came in through the tunnel. Docker bypasses ufw for published ports, so the
+# rule lives in Docker's own chain DOCKER-USER. 8080 is HAKERL_PORT, wg0 the tunnel.
+[Unit]
+Description=Hakerl: Port nur ueber WireGuard
+After=docker.service
+Requires=docker.service
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+ExecStart=/usr/sbin/iptables -I DOCKER-USER ! -i wg0 -p tcp -m conntrack --ctorigdstport 8080 --ctdir ORIGINAL -j DROP
+ExecStop=/usr/sbin/iptables -D DOCKER-USER ! -i wg0 -p tcp -m conntrack --ctorigdstport 8080 --ctdir ORIGINAL -j DROP
+
+[Install]
+WantedBy=multi-user.target
