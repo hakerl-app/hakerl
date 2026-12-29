@@ -44,6 +44,10 @@ Weitere Anleitungen:
 
 Den größten Teil des Codes hat Claude Code geschrieben, ein KI-Agent zum Programmieren, nach einer schriftlichen Spezifikation. Über 3600 Unit- und API-Tests und mehr als 580 Browser-Tests prüfen ihn.
 
+## Betreuung
+
+Hakerl wird von [Daniel Leitgeb](https://github.com/flaash88) betreut.
+
 ## Lizenz
 
 [GNU Affero General Public License 3.0](LICENSE) (AGPL-3.0-only). Du darfst Hakerl nutzen, ändern und weitergeben, auch in der Firma. Wer anderen eine geänderte Version über ein Netz anbietet, muss ihnen deren Quellcode geben.

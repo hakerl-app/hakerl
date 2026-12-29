@@ -41,6 +41,10 @@ TypeScript throughout: NestJS, Prisma and PostgreSQL on the server, React, Vite 
 
 Most of the code was written by Claude Code, an AI coding agent, following a written specification. Over 3,600 unit and API tests and more than 580 browser tests check it.
 
+## Maintainer
+
+Hakerl is maintained by [Daniel Leitgeb](https://github.com/flaash88).
+
 ## License
 
 [GNU Affero General Public License 3.0](LICENSE) (AGPL-3.0-only). You may use, change and share Hakerl, also in a company. If you offer a changed version to others over a network, you have to give them its source code.
